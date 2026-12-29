@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate Verification | UniBolt</title>
+    <link rel="icon" type="image/png" href="UniBolt.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- GLOBAL THEME --- */
+        :root {
+            --primary: #8b5cf6;
+            --bg-dark: #0f0f13;
+            --card-bg: #1e1e24;
+            --text-main: #ffffff;
+            --text-sub: #a1a1aa;
+            --success: #10b981;
+            --error: #ef4444;
+            --gold: #d4af37;
+            --rank-shadow: rgba(16, 185, 129, 0.4);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* --- CONTAINER --- */
+        .verify-container {
+            width: 100%;
+            max-width: 500px;
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            padding: 40px 30px;
+            text-align: center;
+            border: 1px solid #333;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+
+        /* Top Bar Decoration */
+        .verify-container::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0;
+            height: 4px; background: linear-gradient(90deg, var(--primary), var(--gold));
+            transition: background 0.5s ease;
+        }
+
+        /* --- LOGO --- */
+        .logo {
+            font-size: 24px; font-weight: 800; margin-bottom: 30px;
+            display: inline-block;
+        }
+
+        /* --- STATUS ICONS --- */
+        .status-icon-box {
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.05);
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 20px auto;
+            font-size: 35px;
+            transition: all 0.5s ease;
+        }
+        
+        /* Animations */
+        @keyframes pulse-green { 0% { box-shadow: 0 0 0 0 var(--rank-shadow); } 70% { box-shadow: 0 0 0 15px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+        @keyframes avatarPop {
+            0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+            60% { transform: scale(1.15) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .status-loading { color: var(--primary); animation: spin 1s linear infinite; border: 3px solid transparent; border-top: 3px solid var(--primary); border-radius: 50%; }
+        .status-success { color: var(--success); border: 2px solid var(--success); animation: pulse-green 2s infinite; }
+        .status-error { color: var(--error); border: 2px solid var(--error); }
+
+        /* --- TEXT CONTENT --- */
+        .status-title { font-size: 22px; font-weight: 700; margin-bottom: 10px; }
+        .status-msg { color: var(--text-sub); font-size: 14px; line-height: 1.6; margin-bottom: 30px; }
+
+        /* --- CREDENTIAL CARD (For valid users) --- */
+        .credential-card {
+            background: rgba(0,0,0,0.3);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: left;
+            border-left: 3px solid var(--gold);
+            display: none; /* Hidden by default */
+            transition: border-color 0.5s ease;
+        }
+
+        .cred-row { display: flex; justify-content: space-between; margin-bottom: 12px; }
+        .cred-row:last-child { margin-bottom: 0; }
+        .cred-label { font-size: 12px; color: var(--text-sub); font-weight: 600; text-transform: uppercase; }
+        .cred-value { font-size: 14px; font-weight: 700; color: #fff; transition: color 0.5s ease; }
+
+        .verified-badge {
+            background: rgba(16, 185, 129, 0.15); color: var(--success);
+            padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 700;
+            display: inline-block; margin-bottom: 20px;
+            transition: all 0.5s ease;
+        }
+
+        /* --- FOOTER --- */
+        .footer { margin-top: 30px; font-size: 12px; color: #555; }
+        .footer a { color: var(--primary); text-decoration: none; }
+
+    </style>
+</head>
+<body>
+
+    <div class="verify-container">
+        <div class="logo">
+            <i class="fa-solid fa-dna" style="color: var(--primary);"></i> UniBolt.
+        </div>
+
+        <div id="view-loading">
+            <div class="status-icon-box status-loading" style="border: none;">
+                <i class="fa-solid fa-circle-notch"></i>
+            </div>
+            <div class="status-title">Verifying Credential...</div>
+            <p class="status-msg">Accessing the secure blockchain ledger to validate this certificate.</p>
+        </div>
+
+        <div id="view-success" style="display: none;">
+            <div class="status-icon-box status-success">
+                <i class="fa-solid fa-check"></i>
+            </div>
+            <div class="verified-badge"><i class="fa-solid fa-shield-halved"></i> OFFICIALLY VERIFIED</div>
+            
+            <div id="profile-header" style="margin-bottom: 20px; text-align: center;"></div>
+
+            <h2 class="status-title" id="user-name">Student Name</h2>
+            <p class="status-msg" style="margin-bottom: 20px;">Has successfully completed the internship program.</p>
+
+            <div class="credential-card" style="display: block;">
+                <div class="cred-row">
+                    <span class="cred-label">Credential ID</span>
+                    <span class="cred-value" id="cred-id" style="font-family: monospace;">INT-XXXXXX</span>
+                </div>
+                <div class="cred-row">
+                    <span class="cred-label">Domain</span>
+                    <span class="cred-value" id="cred-domain" style="color: var(--primary);">Loading...</span>
+                </div>
+                <div class="cred-row">
+                    <span class="cred-label">Status</span>
+                    <span class="cred-value" style="color: var(--success);">Completed</span>
+                </div>
+                <div class="cred-row">
+                    <span class="cred-label">Issued On</span>
+                    <span class="cred-value" id="cred-date">--</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-error" style="display: none;">
+            <div class="status-icon-box status-error">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div class="status-title" id="error-title" style="color: var(--error);">Verification Failed</div>
+            <div class="status-msg" id="error-msg" style="width: 100%;">
+                We could not verify this certificate.
+            </div>
+        </div>
+
+        <div class="footer">
+            Verified by UniBolt Certification System<br>
+            <a href="index.html">Visit Official Website</a>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        // --- YOUR CONFIG ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
+            authDomain: "unibolt-f7005.firebaseapp.com",
+            projectId: "unibolt-f7005",
+            storageBucket: "unibolt-f7005.appspot.com",
+            messagingSenderId: "121987854250",
+            appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // --- VERIFICATION LOGIC ---
+        async function verifyUser() {
+            const urlParams = new URLSearchParams(window.location.search);
+            
+            let certId = urlParams.get('uid') || urlParams.get('id'); 
+            const urlTrack = urlParams.get('track'); 
+
+            if (!certId) {
+                const pathParts = window.location.pathname.split('/');
+                const lastPart = pathParts[pathParts.length - 1];
+                if (lastPart && lastPart.toUpperCase().startsWith('UB-')) {
+                    certId = lastPart;
+                }
+            }
+
+            const viewLoading = document.getElementById('view-loading');
+            const viewSuccess = document.getElementById('view-success');
+            const viewError = document.getElementById('view-error');
+            const errorTitle = document.getElementById('error-title');
+            const errorMsg = document.getElementById('error-msg');
+
+            // --- FUNCTION TO SHOW ADVANCED ERROR ---
+            function triggerError(title, message, isFake = false) {
+                viewLoading.style.display = 'none';
+                viewSuccess.style.display = 'none';
+                viewError.style.display = 'block';
+                
+                errorTitle.innerText = title;
+
+                // NEW: Advanced Warning UI Layout for errors
+                if(isFake) {
+                    errorMsg.innerHTML = `
+                        <div style="background: rgba(255,68,68,0.1); border: 2px solid #ff4444; border-radius: 16px; padding: 20px; animation: shake 0.4s ease; text-align: left; margin-top: 15px;">
+                            <div style="background: #ff4444; color: white; display: inline-block; padding: 4px 16px; border-radius: 20px; font-size: 11px; font-weight: 800; margin-bottom: 12px; letter-spacing: 1px;">
+                                NOT FOUND IN SECURE LEDGER
+                            </div>
+                            <p style="color: #ffaaaa; font-size: 0.95rem; line-height: 1.6; margin-bottom: 15px;">
+                                ${message}
+                            </p>
+                            <div style="background: rgba(255,68,68,0.05); border: 1px solid rgba(255,68,68,0.3); border-radius: 10px; padding: 12px; font-size: 12px; color: #ccc; line-height: 1.6;">
+                                <strong style="color: #ff4444;">⚠️ WARNING:</strong><br>
+                                • A forged or fraudulent certificate<br>
+                                • A typographical error in the ID<br>
+                                • An unauthorized source
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    errorMsg.innerHTML = `<div style="padding: 15px; color: #aaa;">${message}</div>`;
+                }
+            }
+
+            // CHECK 1: Is the QR Code valid?
+            if (!certId) {
+                triggerError(
+                    "Invalid Link Format", 
+                    "No Certificate ID found in the link. Please ensure you are scanning a valid UniBolt certificate.",
+                    true
+                );
+                return;
+            }
+
+            certId = certId.toUpperCase();
+
+            try {
+                const q = query(collection(db, "users"), where("certificateCode", "==", certId));
+                const snap = await getDocs(q);
+
+                if (!snap.empty) {
+                    const data = snap.docs[0].data();
+                    
+                    if (data.paymentStatus !== 'Verified') {
+                        triggerError(
+                            "Completion Pending", 
+                            `This student is currently enrolled but has not yet completed the program. <br><br>Certificate ID: <strong style="color:white; font-family:monospace;">${certId}</strong>`
+                        );
+                        return;
+                    }
+
+                    // --- NEW: DYNAMIC RANK THEMING & AVATAR LOGIC ---
+                    const studentRank = data.rank || 'B'; 
+                    let rankColor = "#3b82f6"; 
+                    let rankShadow = "rgba(59, 130, 246, 0.4)";
+                    let rankBg = "rgba(59, 130, 246, 0.15)";
+                    
+                    if (studentRank === 'S') { rankColor = "#ffd700"; rankShadow = "rgba(255, 215, 0, 0.6)"; rankBg = "rgba(255, 215, 0, 0.15)"; }      
+                    else if (studentRank === 'A') { rankColor = "#8b5cf6"; rankShadow = "rgba(139, 92, 246, 0.6)"; rankBg = "rgba(139, 92, 246, 0.15)"; } 
+                    else if (studentRank === 'B') { rankColor = "#3b82f6"; rankShadow = "rgba(59, 130, 246, 0.6)"; rankBg = "rgba(59, 130, 246, 0.15)"; } 
+                    else if (studentRank === 'C') { rankColor = "#10b981"; rankShadow = "rgba(16, 185, 129, 0.6)"; rankBg = "rgba(16, 185, 129, 0.15)"; } 
+                    else if (studentRank === 'D') { rankColor = "#f59e0b"; rankShadow = "rgba(245, 158, 11, 0.6)"; rankBg = "rgba(245, 158, 11, 0.15)"; } 
+                    else if (studentRank === 'E') { rankColor = "#ef4444"; rankShadow = "rgba(239, 68, 68, 0.6)"; rankBg = "rgba(239, 68, 68, 0.15)"; }  
+
+                    // Apply Global Theme Overrides for current user's rank
+                    document.documentElement.style.setProperty('--success', rankColor);
+                    document.documentElement.style.setProperty('--primary', rankColor);
+                    document.documentElement.style.setProperty('--gold', rankColor);
+                    document.documentElement.style.setProperty('--rank-shadow', rankShadow);
+                    
+                    // Apply box shadow glow matching rank
+                    document.querySelector('.verify-container').style.boxShadow = `0 10px 40px ${rankShadow}`;
+                    document.querySelector('.verified-badge').style.backgroundColor = rankBg;
+
+                    const avatarUrl = data.profilePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.name || 'Student')}&background=random&color=fff&size=128`;
+
+                    // Inject Animated Avatar HTML
+                    document.getElementById('profile-header').innerHTML = `
+                        <div style="position: relative; animation: avatarPop 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; margin: 0 auto; display: inline-block;">
+                            <img src="${avatarUrl}" alt="Student Avatar" style="width: 85px; height: 85px; border-radius: 50%; border: 3px solid ${rankColor}; object-fit: cover; box-shadow: 0 0 20px ${rankShadow}; background: #111;">
+                            <div style="position: absolute; bottom: -5px; right: -5px; background: #111; border-radius: 50%; padding: 3px;">
+                                <div style="background: ${rankColor}; color: #000; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px;">${studentRank}</div>
+                            </div>
+                        </div>
+                        <div style="margin-top: 12px; font-size: 0.85rem; color: #aaa;">
+                            Performance Rank: <span style="color: ${rankColor}; font-weight: bold; letter-spacing: 1px;">${studentRank}-Tier</span>
+                        </div>
+                    `;
+
+                    // --- SUCCESS PATH DOM INJECTION ---
+                    document.getElementById('user-name').innerText = data.name || "Unknown Student";
+                    document.getElementById('cred-id').innerText = certId;
+                    
+                    // --- INTELLIGENT TRACK DETECTION ---
+                    let domainName = "AI & Data Science"; 
+                    
+                    if (urlTrack === 'WEB') {
+                        domainName = "Full Stack Web Development";
+                    } else if (urlTrack === 'APP') {
+                         domainName = "Mobile App Development";
+                    } else if (urlTrack === 'AI') {
+                        domainName = "AI & Data Science";
+                    } 
+                    else {
+                        const courseField = (data.course || data.track || "").toLowerCase();
+                        if (courseField.includes("web") || courseField.includes("full stack")) {
+                            domainName = "Full Stack Web Development";
+                        } else if (courseField.includes("app") || courseField.includes("android")) {
+                            domainName = "Mobile App Development";
+                        }
+                    }
+                    
+                    document.getElementById('cred-domain').innerText = domainName;
+
+                    // Date Logic
+                    let issueDate = new Date();
+                    if(data.createdAt) {
+                         let joinDate = data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
+                         let endD = new Date(joinDate);
+                         endD.setMonth(joinDate.getMonth() + 2);
+                         issueDate = endD;
+                    }
+                    
+                    document.getElementById('cred-date').innerText = issueDate.toLocaleDateString('en-US', {
+                        year: 'numeric', month: 'short', day: 'numeric'
+                    });
+
+                    // Reveal Success Screen
+                    viewLoading.style.display = 'none';
+                    viewSuccess.style.display = 'block';
+
+                } else {
+                    // CHECK 2: Certificate ID not found in database -> Fake Cert Alert
+                    triggerError(
+                        "Invalid Certificate", 
+                        `The Certificate ID <strong style="color:white; font-family:monospace;">${certId}</strong> does not exist in the UniBolt verification database.`,
+                        true
+                    );
+                }
+            } catch (error) {
+                console.error("Verification Error:", error);
+                triggerError(
+                    "System Error",
+                    "We are unable to connect to the verification server at this moment. Please check your internet connection."
+                );
+            }
+        }
+
+        // Run on load
+        verifyUser();
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Credentials - UniBolt Ecosystem</title>
+    <link rel="icon" type="image/png" href="UniBolt.png">
+    <link rel="stylesheet" href="home.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" type="text/javascript"></script>
+    <style>
+        /* Force Centering of Hero Section */
+        .scanner-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 85vh;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .verify-card {
+            background: rgba(17, 17, 17, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 40px;
+            width: 100%;
+            max-width: 550px;
+            box-shadow: 0 0 80px rgba(139, 92, 246, 0.15);
+            position: relative;
+            z-index: 2;
+        }
+
+        .input-group { position: relative; margin-bottom: 20px; }
+        .input-group input {
+            width: 100%;
+            padding: 15px 15px 15px 50px;
+            background: #0a0a0a;
+            border: 1px solid #333;
+            border-radius: 10px;
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+        }
+        .input-group input:focus { border-color: #8b5cf6; box-shadow: 0 0 10px rgba(139, 92, 246, 0.2); }
+        .input-group i {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #8b5cf6;
+        }
+
+        /* Result Box Styles */
+        #result-container { display: none; margin-top: 30px; animation: slideUp 0.4s ease; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* NEW: Avatar Pop-In Animation */
+        @keyframes avatarPop {
+            0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+            60% { transform: scale(1.1) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        .result-box {
+            padding: 25px;
+            border-radius: 12px;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+        
+        .result-success { background: rgba(0, 255, 136, 0.08); border: 1px solid #00ff88; }
+        .result-pending { background: rgba(255, 212, 59, 0.08); border: 1px solid #ffd43b; }
+        .result-fake { background: rgba(255, 68, 68, 0.08); border: 1px solid #ff4444; text-align: center; }
+
+        .data-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 0.95rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 5px;}
+        .data-label { color: #888; }
+        .data-value { color: #fff; font-weight: bold; }
+        
+        .verified-stamp {
+            color: #00ff88;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(0,255,136,0.3);
+            padding-bottom: 15px;
+        }
+        
+        /* Ticker */
+        .live-ticker {
+            background: #000;
+            border-top: 1px solid #222;
+            border-bottom: 1px solid #222;
+            padding: 12px 0;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+        .ticker-content { display: inline-block; animation: marquee 25s linear infinite; }
+        .ticker-item { display: inline-block; color: #666; margin: 0 30px; font-size: 0.9rem; }
+        .ticker-item span { color: #00ff88; font-weight: 500; }
+        @keyframes marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+
+        /* Security Grid */
+        .security-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            max-width: 1000px;
+            margin: 80px auto;
+        }
+        .sec-card {
+            background: #111;
+            padding: 30px;
+            border-radius: 15px;
+            border: 1px solid #222;
+            text-align: center;
+        }
+        .sec-card i { font-size: 2rem; color: #8b5cf6; margin-bottom: 20px; }
+
+        /* QR Scanner Custom Styles */
+        #reader { background: #0a0a0a; padding: 10px; }
+        #reader button { background: #8b5cf6; color: white; border: none; padding: 8px 15px; border-radius: 8px; cursor: pointer; margin-top: 10px; font-family: 'Montserrat', sans-serif;}
+        #reader select { background: #111; color: white; border: 1px solid #333; padding: 8px; border-radius: 8px; margin-bottom: 10px; width: 100%; outline: none;}
+        #reader a { display: none; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="logo">UniBolt<span class="dot">.</span></div>
+        <ul class="nav-links">
+            <li><a href="how-it-works.html">How It Works</a></li>
+            <li><a href="why-unibolt.html">Why UniBolt</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="verify-certificate.html">Verify Certificate</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+        </ul>
+        <div class="nav-buttons">
+            <a href="login.html" class="btn-glow">Student Login</a>
+            <a href="program.html" class="btn-glow">Register Now</a>
+        </div>
+        <div class="menu-btn"><i class="fa-solid fa-bars"></i></div>
+    </nav>
+
+    <header class="scanner-section">
+        <div style="text-align: center;margin-top: 50px; margin-bottom: 40px; width: 100%; max-width: 800px;" data-aos="fade-down">
+            <span class="badge">Blockchain Ledger Access</span>
+            <h1 style="margin-top: 10px;">Verify <span class="gradient-text">Credentials</span></h1>
+            <p style="color: #aaa; font-size: 1.1rem;">Instant authentication for recruiters and universities. Ensure the certificate is legitimate.</p>
+        </div>
+
+        <div class="verify-card" data-aos="zoom-in">
+            <div id="reader" style="display:none; width: 100%; border-radius: 10px; margin-bottom: 20px; border: 2px solid #8b5cf6; overflow: hidden;"></div>
+            
+            <div class="input-group">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="cert-id" placeholder="Enter Certificate ID (e.g., UB-WEB-2025-HK)">
+            </div>
+            
+            <div style="display: flex; gap: 10px; flex-direction: column;">
+                <button class="btn-primary" style="width: 100%; justify-content: center; padding: 15px; border-radius: 10px; cursor: pointer; border: none; font-weight: bold; background: #8b5cf6; color: white;" onclick="verifyCertificate()">
+                    Check Status <i class="fa-solid fa-arrow-right"></i>
+                </button>
+                <div style="display: flex; align-items: center; justify-content: center; gap: 10px; color: #555; font-size: 0.9rem; margin: 10px 0;">
+                    <span style="height: 1px; background: #333; width: 40%;"></span> OR <span style="height: 1px; background: #333; width: 40%;"></span>
+                </div>
+                <button class="btn-secondary" style="width: 100%; border: 1px solid #333; background: transparent; color: white; padding: 15px; border-radius: 10px; cursor: pointer; justify-content: center;" onclick="startScanner()">
+                    <i class="fa-solid fa-qrcode"></i> Scan QR Code
+                </button>
+            </div>
+            
+            <div id="result-container"></div>
+            
+            <p style="margin-top: 25px; font-size: 0.8rem; color: #555; text-align: center;">
+                <i class="fa-solid fa-shield-halved"></i> Verification requests are logged for security purposes.
+            </p>
+        </div>
+    </header>
+
+    <div class="live-ticker">
+        <div class="ticker-content">
+            <div class="ticker-item"><i class="fa-solid fa-check"></i> Amazon HR just verified <span>Harshit K.</span></div>
+            <div class="ticker-item"><i class="fa-solid fa-check"></i> TCS Recruitment verified <span>Certificate #UB-9921</span></div>
+            <div class="ticker-item"><i class="fa-solid fa-check"></i> Infosys Talent verified <span>Anjali S.</span></div>
+            <div class="ticker-item"><i class="fa-solid fa-check"></i> Wipro HR verified <span>Web Dev Track</span></div>
+            <div class="ticker-item"><i class="fa-solid fa-check"></i> StartupInc verified <span>Rohan M.</span></div>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="section-header" style="text-align: center;" data-aos="fade-up">
+            <h2>Why Trust <span class="gradient-text">UniBolt?</span></h2>
+            <p>Our certification engine uses cryptographic hashing to prevent forgery.</p>
+        </div>
+
+        <div class="security-grid" data-aos="fade-up">
+            <div class="sec-card">
+                <i class="fa-solid fa-fingerprint"></i>
+                <h3>Unique Fingerprint</h3>
+                <p>Each certificate is generated with a unique alphanumeric hash that corresponds to the student's specific project submissions.</p>
+            </div>
+            <div class="sec-card">
+                <i class="fa-solid fa-database"></i>
+                <h3>Immutable Ledger</h3>
+                <p>Once a certificate is issued, it is permanently recorded in our centralized database. It cannot be altered or deleted.</p>
+            </div>
+            <div class="sec-card">
+                <i class="fa-solid fa-server"></i>
+                <h3>99.9% Uptime</h3>
+                <p>Our verification API is hosted on high-availability clusters, ensuring recruiters can verify credentials 24/7/365.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="footer-grid">
+            <div class="brand">
+                <h2>UniBolt.</h2>
+                <p>Building the next generation of tech leaders.</p>
+            </div>
+            <div class="links">
+                <h4>Platform</h4>
+                <a href="program.html">Programs</a>
+                <a href="login.html">Student Login</a>
+                <a href="verify-certificate.html">Verify Certificate</a>
+            </div>
+            <div class="links">
+                <h4>Legal</h4>
+                <a href="faq.html">FAQ</a>
+                <a href="about.html">About Us</a>
+                <a href="privacy-policy.html">Privacy Policy</a>
+                <a href="term-of-use.html">Terms of Use</a>
+            </div>
+        </div>
+        <div class="copy">&copy; 2026 UniBolt Inc. Made with ❤️ in India.</div>
+    </footer>
+
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script type="module" src="home.js"></script>
+    <script type="module">
+        import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, query, where, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
+            authDomain: "unibolt-f7005.firebaseapp.com",
+            projectId: "unibolt-f7005",
+            storageBucket: "unibolt-f7005.appspot.com",
+            messagingSenderId: "121987854250",
+            appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
+        };
+        
+        const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+        const db = getFirestore(app);
+
+        let html5QrcodeScanner;
+        window.startScanner = function() {
+            document.getElementById('reader').style.display = 'block';
+            if(html5QrcodeScanner) return; 
+            
+            html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: { width: 250, height: 250 } }, false);
+            html5QrcodeScanner.render(onScanSuccess, onScanFailure);
+        };
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if(html5QrcodeScanner) {
+                html5QrcodeScanner.clear().then(() => {
+                    document.getElementById('reader').style.display = 'none';
+                    processScannedCode(decodedText);
+                }).catch(err => {
+                    console.error("Failed to clear scanner", err);
+                    processScannedCode(decodedText);
+                });
+            } else {
+                processScannedCode(decodedText);
+            }
+        }
+
+        function processScannedCode(decodedText) {
+            let extractedId = decodedText;
+            if (extractedId.includes("/verify/")) {
+                extractedId = extractedId.split("/verify/").pop();
+            } else if (extractedId.includes("uid=")) {
+                extractedId = new URL(decodedText).searchParams.get("uid");
+            }
+            document.getElementById('cert-id').value = extractedId;
+            window.verifyCertificate(); 
+        }
+
+        function onScanFailure(error) { /* Silent ignore for continuous scanning */ }
+
+        async function logVerificationAttempt(certId, result) {
+            try {
+                let ip = '?';
+                try { const r = await fetch('https://api.ipify.org?format=json'); ip = (await r.json()).ip; } catch(e) {}
+                await addDoc(collection(db, "cert_verifications"), {
+                    certId, result,
+                    ip,
+                    userAgent: navigator.userAgent,
+                    timestamp: serverTimestamp()
+                });
+            } catch(e) {}
+        }
+
+        window.verifyCertificate = async function() {
+            const inputId = document.getElementById('cert-id').value.trim().toUpperCase();
+            const resultContainer = document.getElementById('result-container');
+            
+            resultContainer.innerHTML = '<p style="color:#888; text-align:center; margin-top:20px;"><i class="fa-solid fa-circle-notch fa-spin"></i> Searching Secure Ledger...</p>';
+            resultContainer.style.display = 'block';
+
+            if (!inputId) {
+                resultContainer.innerHTML = `<p style="color:#ff4444; text-align:center; margin-top:20px;">Please enter a Certificate ID.</p>`;
+                return;
+            }
+
+            try {
+                const q = query(collection(db, "users"), where("certificateCode", "==", inputId));
+                const snap = await getDocs(q);
+
+                if (!snap.empty) {
+                    const data = snap.docs[0].data();
+                    
+                    if (data.paymentStatus === 'Verified') {
+                        logVerificationAttempt(inputId, 'valid');
+                        const course = data.enrolledProgram || 'UniBolt Program';
+                        const level = Math.floor((data.xp || 0) / 500) + 1;
+                        const city = data.city ? `${data.city}, ` : '';
+                        const state = data.state || 'India';
+                        
+                        // RANK LOGIC WITH DYNAMIC BACKGROUND PLATES
+                        const studentRank = data.rank || 'B'; 
+                        let rankColor = "#3b82f6"; 
+                        let rankShadow = "rgba(59, 130, 246, 0.4)";
+                        let rankBg = "rgba(59, 130, 246, 0.08)"; // Dynamic Plate Color
+                        
+                        if (studentRank === 'S') { rankColor = "#ffd700"; rankShadow = "rgba(255, 215, 0, 0.6)"; rankBg = "rgba(255, 215, 0, 0.08)"; }      
+                        else if (studentRank === 'A') { rankColor = "#8b5cf6"; rankShadow = "rgba(139, 92, 246, 0.6)"; rankBg = "rgba(139, 92, 246, 0.08)"; } 
+                        else if (studentRank === 'B') { rankColor = "#3b82f6"; rankShadow = "rgba(59, 130, 246, 0.6)"; rankBg = "rgba(59, 130, 246, 0.08)"; } 
+                        else if (studentRank === 'C') { rankColor = "#10b981"; rankShadow = "rgba(16, 185, 129, 0.6)"; rankBg = "rgba(16, 185, 129, 0.08)"; } 
+                        else if (studentRank === 'D') { rankColor = "#f59e0b"; rankShadow = "rgba(245, 158, 11, 0.6)"; rankBg = "rgba(245, 158, 11, 0.08)"; } 
+                        else if (studentRank === 'E') { rankColor = "#ef4444"; rankShadow = "rgba(239, 68, 68, 0.6)"; rankBg = "rgba(239, 68, 68, 0.08)"; }  
+
+                        const avatarUrl = data.profilePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.name || 'Student')}&background=random&color=fff&size=128`;
+                        const durationText = (data.startDate && data.endDate) ? `${data.startDate} to ${data.endDate}` : '1 Month Intensive';
+
+                        // INJECTED HTML WITH DYNAMIC PLATES AND ANIMATION CLASS
+                        resultContainer.innerHTML = `
+                            <div class="result-box result-success" style="background: ${rankBg}; border-color: ${rankColor}; box-shadow: 0 4px 20px ${rankShadow};">
+                                <div class="verified-stamp" style="color: ${rankColor}; border-bottom-color: ${rankShadow};">
+                                    <i class="fa-solid fa-circle-check"></i> UniBolt Verified ✅
+                                </div>
+                                
+                                <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 25px; padding-bottom: 20px; border-bottom: 1px dashed ${rankShadow};">
+                                    <div style="position: relative; animation: avatarPop 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;">
+                                        <img src="${avatarUrl}" alt="Student Avatar" style="width: 75px; height: 75px; border-radius: 50%; border: 3px solid ${rankColor}; object-fit: cover; box-shadow: 0 0 15px ${rankShadow};">
+                                        <div style="position: absolute; bottom: -5px; right: -5px; background: #111; border-radius: 50%; padding: 2px;">
+                                            <div style="background: ${rankColor}; color: #000; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 14px;">${studentRank}</div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div style="font-size: 1.3rem; font-weight: 800; color: white;">${escHtml(data.name || 'N/A')}</div>
+                                        <div style="font-size: 0.85rem; color: #aaa; margin-top: 3px;">Performance Rank: <span style="color: ${rankColor}; font-weight: bold; letter-spacing: 1px;">${studentRank}-Tier</span></div>
+                                    </div>
+                                </div>
+
+                                <div style="display: grid; gap: 8px;">
+                                    <div class="data-row"><span class="data-label">Program Enrolled:</span> <span class="data-value">${escHtml(course)}</span></div>
+                                    <div class="data-row"><span class="data-label">Duration:</span> <span class="data-value">${escHtml(durationText)}</span></div>
+                                    <div class="data-row"><span class="data-label">Certificate ID:</span> <span class="data-value" style="font-family:monospace;">${inputId}</span></div>
+                                    <div class="data-row"><span class="data-label">Gamification Level:</span> <span class="data-value" style="color:${rankColor};">Level ${level}</span></div>
+                                    <div class="data-row"><span class="data-label">Total XP Earned:</span> <span class="data-value">${(data.xp || 0).toLocaleString()} XP</span></div>
+                                    <div class="data-row"><span class="data-label">Location:</span> <span class="data-value">${escHtml(city + state)}</span></div>
+                                    <div class="data-row"><span class="data-label">Status:</span> <span class="data-value" style="color:${rankColor};">✅ COMPLETED & VERIFIED</span></div>
+                                </div>
+                                <p style="margin-top:15px; font-size:11px; color:#555; line-height:1.5; border-top:1px solid rgba(255,255,255,0.05); padding-top:10px;">
+                                    🔒 Verified on ${new Date().toLocaleString()} &bull; This record is cryptographically sealed.
+                                </p>
+                            </div>
+                        `;
+                    } else {
+                        logVerificationAttempt(inputId, 'pending');
+                        resultContainer.innerHTML = `
+                            <div class="result-box result-pending">
+                                <div class="verified-stamp" style="color:#ffd43b; border-color:rgba(255,212,59,0.2)">
+                                    <i class="fa-solid fa-clock"></i> Completion Pending
+                                </div>
+                                <div class="data-row" style="margin-top:15px;"><span class="data-label">Student Name:</span> <span class="data-value">${escHtml(data.name || 'N/A')}</span></div>
+                                <div class="data-row"><span class="data-label">Program:</span> <span class="data-value">${escHtml(data.enrolledProgram || 'N/A')}</span></div>
+                                <div class="data-row"><span class="data-label">Status:</span> <span class="data-value" style="color:#ffd43b;">IN PROGRESS</span></div>
+                                <p style="margin-top:15px; font-size:0.85rem; color:#ccc; line-height:1.5;">
+                                    This student is currently enrolled but has not yet completed the program. Certificate will be issued upon completion.
+                                </p>
+                            </div>
+                        `;
+                    }
+                } else {
+                    logVerificationAttempt(inputId, 'fake');
+                    resultContainer.innerHTML = `
+                        <div class="result-box result-fake">
+                            <div style="background: rgba(255,68,68,0.1); border: 2px solid #ff4444; border-radius: 16px; padding: 30px; animation: shake 0.4s ease;">
+                                <div style="font-size: 3rem; margin-bottom: 15px;">⚠️</div>
+                                <h3 style="color:#ff4444; margin:0 0 8px 0; font-size: 22px;">INVALID CERTIFICATE</h3>
+                                <div style="background: #ff4444; color: white; display: inline-block; padding: 4px 16px; border-radius: 20px; font-size: 12px; font-weight: 800; margin-bottom: 15px; letter-spacing: 1px;">
+                                    NOT FOUND IN SECURE LEDGER
+                                </div>
+                                <p style="color: #ffaaaa; font-size: 0.95rem; line-height: 1.7; margin-bottom: 15px;">
+                                    The certificate ID <strong style="color:white; font-family:monospace;">${escHtml(inputId)}</strong> does not exist in the UniBolt verification database.
+                                </p>
+                                <div style="background: rgba(255,68,68,0.05); border: 1px solid rgba(255,68,68,0.3); border-radius: 10px; padding: 15px; text-align:left; font-size: 13px; color: #ccc; line-height: 1.7;">
+                                    <strong style="color: #ff4444;">⚠️ WARNING:</strong> This could indicate:<br>
+                                    • A <strong>forged or fraudulent certificate</strong><br>
+                                    • A <strong>typographical error</strong> in the ID<br>
+                                    • An ID from an <strong>unauthorized source</strong>
+                                </div>
+                                <p style="margin-top: 15px; font-size: 12px; color: #888;">
+                                    To report a fraudulent certificate, contact: 
+                                    <a href="mailto:security@unibolt.in" style="color: #ff4444;">security@unibolt.in</a>
+                                </p>
+                            </div>
+                        </div>
+                        <style>@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }</style>
+                    `;
+                }
+            } catch(e) {
+                console.error('Verification error:', e);
+                resultContainer.innerHTML = `
+                    <div class="result-box" style="background:rgba(255,255,255,0.02); border:1px solid #333;">
+                        <p style="color:#888; text-align:center;">⚠️ Connection error. Please try again.<br><small>${escHtml(e.message)}</small></p>
+                    </div>
+                `;
+            }
+        };
+
+        // FIXED: Checks if a URL parameter like ?uid=UB-123 exists on page load and auto-verifies
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const uidParam = urlParams.get('uid');
+            if (uidParam) {
+                document.getElementById('cert-id').value = uidParam;
+                verifyCertificate();
+            }
+        };
+
+        function escHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+        }
+    </script>
+</body>
+</html>

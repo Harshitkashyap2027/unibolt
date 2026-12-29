@@ -1,0 +1,55 @@
+{
+  "id": "/AI",
+  "name": "UniBolt — AI & Data Science",
+  "short_name": "AI & Data",
+  "description": "Master AI, machine learning, and data science through gamified daily missions and real projects.",
+  "start_url": "/AI.html",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "background_color": "#0f0e13",
+  "theme_color": "#8b5cf6",
+  "orientation": "any",
+  "categories": ["education", "productivity"],
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "UniBolt.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "UniBolt.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "AI Dashboard",
+      "short_name": "Dashboard",
+      "url": "/AI.html",
+      "icons": [{ "src": "UniBolt.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "AI Arena",
+      "short_name": "Arena",
+      "url": "/AIarena.html",
+      "icons": [{ "src": "UniBolt.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "AI Leaderboard",
+      "short_name": "Ranks",
+      "url": "/aileaderboard.html",
+      "icons": [{ "src": "UniBolt.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Research Hub",
+      "short_name": "Research",
+      "url": "/airesearch.html",
+      "icons": [{ "src": "UniBolt.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ]
+}

@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>UniBolt Admin - Email Studio</title>
+    
+    <link rel="manifest" href="mail-manifest.json">
+    <meta name="theme-color" content="#000000">
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/732/732200.png">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root { 
+            --primary: #ff3b30; /* Apple Red */
+            --bg: #000000; 
+            --surface: #1c1c1e; /* Apple Dark Gray */
+            --surface-highlight: #2c2c2e;
+            --text: #ffffff; 
+            --text-dim: #8e8e93;
+            --border: rgba(255, 255, 255, 0.1); 
+            --bento-shadow: 0 20px 40px -10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+            --radius: 24px;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body { 
+            background: var(--bg); 
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            color: var(--text); 
+            margin: 0; 
+            display: flex; 
+            height: 100vh; 
+            overflow: hidden; 
+        }
+
+        /* --- SIDEBAR: Fixed Bottom Section (Matched to Master) --- */
+        .sidebar { 
+            width: 280px; 
+            background: #000; 
+            border-right: 1px solid var(--border); 
+            display: flex; 
+            flex-direction: column; 
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 1100;
+            height: 100vh;
+        }
+
+        .sidebar-header { padding: 30px 24px 10px; flex-shrink: 0; }
+        .sidebar-scroll { flex: 1; overflow-y: auto; padding: 0 14px; scrollbar-width: none; }
+        .sidebar-scroll::-webkit-scrollbar { display: none; }
+        .sidebar-footer { padding: 20px 24px; border-top: 1px solid var(--border); background: #000; flex-shrink: 0; } 
+
+        .brand { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 12px; letter-spacing: -0.5px; }
+        .brand i { color: var(--primary); }
+        
+        .nav-item { 
+            padding: 14px 16px; 
+            color: var(--text-dim); 
+            cursor: pointer; 
+            border-radius: 14px; 
+            margin-bottom: 4px; 
+            display: flex; 
+            align-items: center; 
+            gap: 14px; 
+            transition: 0.2s; 
+            text-decoration: none; 
+            font-size: 15px; 
+            font-weight: 500; 
+        }
+        .nav-item:hover { background: var(--surface); color: white; }
+        .nav-item.active { background: var(--surface-highlight); color: white; font-weight: 600; }
+        .nav-item i { width: 20px; text-align: center; }
+
+        /* --- MAIN LAYOUT --- */
+        .main { flex: 1; padding: 30px; display: grid; grid-template-columns: 400px 1fr; gap: 30px; height: 100vh; overflow: hidden; position: relative; }
+
+        /* CONFIG PANEL (Left) */
+        .config-panel { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; padding-right: 5px; scrollbar-width: none; }
+        .config-panel::-webkit-scrollbar { display: none; }
+        
+        .card { 
+            background: var(--surface); 
+            border-radius: var(--radius); 
+            padding: 24px; 
+            box-shadow: var(--bento-shadow); 
+            position: relative; 
+        }
+        
+        h2 { margin: 0 0 5px 0; font-size: 22px; color: white; font-weight: 700; letter-spacing: -0.5px; }
+        p.subtitle { color: var(--text-dim); font-size: 13px; margin: 0 0 25px 0; font-weight: 500; }
+        
+        .input-group { margin-bottom: 20px; position: relative; }
+        label { display: block; font-size: 12px; font-weight: 600; color: var(--text-dim); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        /* Master Input Styles */
+        input, select, textarea { 
+            width: 100%; 
+            background: #2c2c2e; 
+            border: none; 
+            color: white; 
+            padding: 14px 16px; 
+            border-radius: 12px; 
+            box-sizing: border-box; 
+            outline: none; 
+            font-size: 15px; 
+            transition: 0.2s;
+            appearance: none;
+            font-family: inherit;
+        }
+        input:focus, select:focus, textarea:focus { background: #3a3a3c; box-shadow: 0 0 0 2px var(--primary); }
+
+        /* STUDENT FOUND BADGE */
+        #student-badge {
+            display: none; align-items: center; gap: 12px; margin-top: 12px;
+            background: rgba(48, 209, 88, 0.15); border: 1px solid rgba(48, 209, 88, 0.2);
+            padding: 12px; border-radius: 14px; color: #30d158; font-size: 13px; font-weight: 600;
+            animation: slideIn 0.3s ease;
+        }
+        #student-badge img { width: 32px; height: 32px; border-radius: 50%; background: #000; border: 1px solid rgba(48, 209, 88, 0.3); display:flex; justify-content:center; align-items:center; }
+
+        .badge-bulk {
+            display: inline-block; padding: 10px 14px; border-radius: 12px;
+            background: rgba(10, 132, 255, 0.15); border: 1px solid rgba(10, 132, 255, 0.2);
+        }
+
+        /* PREVIEW PANEL (Right) */
+        .preview-container { 
+            background: #ffffff; border-radius: var(--radius); overflow: hidden; 
+            position: relative; box-shadow: var(--bento-shadow); 
+            display: flex; flex-direction: column; border: 8px solid var(--surface);
+        }
+        .preview-header { 
+            background: #f1f5f9; padding: 18px 25px; border-bottom: 1px solid #e2e8f0; 
+            color: #64748b; font-size: 12px; font-weight: 800; text-transform: uppercase;
+            display: flex; justify-content: space-between; letter-spacing: 1px;
+        }
+        iframe { width: 100%; flex: 1; border: none; background: white; }
+
+        /* BUTTONS (Master Style) */
+        .btn { 
+            padding: 16px 24px; 
+            border-radius: 14px; 
+            border: none; 
+            cursor: pointer; 
+            font-size: 16px; 
+            font-weight: 600; 
+            color: white; 
+            background: var(--surface); 
+            transition: 0.2s; 
+            display: inline-flex; align-items: center; justify-content: center; gap: 8px; 
+            width: 100%;
+        }
+        .btn:hover { background: var(--surface-highlight); transform: scale(1.02); }
+        .btn-primary { background: var(--primary); box-shadow: 0 4px 12px rgba(255, 59, 48, 0.4); }
+        .btn-primary:hover { background: #ff4f44; }
+
+        /* OVERLAYS (Apple Style Modals) */
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(20px); z-index: 2000; display: none; justify-content: center; align-items: center; flex-direction: column; }
+        .progress-box { width: 320px; background: #1c1c1e; padding: 30px; border-radius: 24px; border: 1px solid var(--border); text-align: center; box-shadow: 0 40px 80px rgba(0,0,0,0.6); }
+        .progress-bar-bg { width: 100%; height: 6px; background: #333; border-radius: 10px; margin-top: 20px; overflow: hidden; }
+        .progress-bar-fill { width: 0%; height: 100%; background: var(--primary); transition: width 0.3s ease; }
+        
+        .success-icon { width: 80px; height: 80px; background: rgba(48, 209, 88, 0.15); color: #30d158; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px; margin: 0 auto 20px; }
+
+        /* MOBILE RESPONSIVE */
+        .menu-toggle { display: none; position: fixed; top: 20px; right: 20px; z-index: 1200; background: var(--surface); border: 1px solid var(--border); color: white; width: 44px; height: 44px; border-radius: 12px; cursor: pointer; align-items: center; justify-content: center; font-size: 20px; }
+        .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(10px); z-index: 1050; }
+
+        @media (max-width: 900px) { 
+            .main { grid-template-columns: 1fr; height: auto; overflow-y: auto; padding-bottom: 100px; display: block; }
+            .config-panel { overflow: visible; margin-bottom: 30px; }
+            .preview-container { height: 600px; border-width: 4px; border-radius: 20px; }
+            .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-105%); height: 100vh; }
+            .sidebar.active { transform: translateX(0); visibility: visible; }
+            .sidebar-overlay.active { display: block; }
+            .menu-toggle { display: flex; }
+        }
+
+        @media (max-width: 480px) {
+            .main { padding: 80px 20px 40px; }
+            .preview-container { height: 500px; }
+        }
+
+        /* ANIMATIONS */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #dynamic-wrapper { animation: fadeIn 0.4s ease; display: none; }
+        #dynamic-wrapper.active { display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="overlay" id="action-overlay">
+        <div class="progress-box" id="progress-state">
+            <h3 style="margin:0; color:white; font-size:18px;">Sending Email...</h3>
+            <p style="color:var(--text-dim); font-size:13px; margin:5px 0 0;">Connecting to SMTP Server</p>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill"></div></div>
+        </div>
+
+        <div class="progress-box" id="success-state" style="display:none;">
+            <div class="success-icon"><i class="fa-solid fa-check"></i></div>
+            <h2 style="margin:0; color:white; font-size:20px;">Sent Successfully!</h2>
+            <p style="color:var(--text-dim); margin:10px 0 25px; font-size:14px;">The student has been notified.</p>
+            <button class="btn" onclick="closeOverlay()" style="background:#2c2c2e;">Close</button>
+        </div>
+    </div>
+
+    <button class="menu-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+    <div class="sidebar-overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="brand"><i class="fa-solid fa-envelopes-bulk" style="color:var(--primary);"></i> UniBolt Mail</div>
+        </div>
+        <div class="sidebar-scroll">
+            <a href="mail-dashboard.html" class="nav-item"><i class="fa-solid fa-chart-pie"></i> Overview</a>
+            <a href="mail-contacts.html" class="nav-item"><i class="fa-solid fa-users"></i> Directory</a>
+            <a href="tracking.html" class="nav-item"><i class="fa-solid fa-shield-cat"></i> Security Logs</a>
+            <a href="mail-studio.html" class="nav-item active"><i class="fa-solid fa-envelope"></i> Email Studio</a>
+            <a href="mail-settings.html" class="nav-item"><i class="fa-solid fa-gear"></i> Settings</a>
+            <a href="mail-campaigns.html" class="nav-item"><i class="fa-solid fa-bullhorn"></i> Campaigns</a>
+            <a href="mail-analytics.html" class="nav-item"><i class="fa-solid fa-chart-line"></i> Analytics</a>
+        </div>
+        <div class="sidebar-footer">
+            <div class="nav-item" onclick="logout()" style="color:#ff453a;"><i class="fa-solid fa-power-off"></i> Sign Out</div>
+        </div>
+    </div>
+
+    <div class="main">
+        
+        <div class="config-panel">
+            <div class="card">
+                <h2>New Campaign</h2>
+                <p class="subtitle">Design and send official communications.</p>
+                
+                <div class="input-group">
+                    <label>From Identity</label>
+                    <select id="inp-from">
+                        <option value="admin@unibolt.in">Harshit (admin@unibolt.in)</option>
+                        <option value="support@unibolt.in">UniBolt Support</option>
+                        <option value="info@unibolt.in">UniBolt Info</option>
+                        <option value="careers@unibolt.in">UniBolt Careers</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label>Recipient</label>
+                    <input type="text" id="inp-to" placeholder="Enter student email..." onblur="fetchStudentData(this.value)">
+                    
+                    <div id="student-badge">
+                        <img id="s-avt" src="" alt="Avatar"> 
+                        <div style="flex:1;">
+                            <div id="s-name" style="color:white; font-weight:700;">Fetching Name...</div>
+                            <div style="font-size:11px; font-weight:400; opacity:0.8;">Synced from Database</div>
+                        </div>
+                        <i class="fa-solid fa-database"></i>
+                    </div>
+                    
+                    <div id="bulk-msg" style="display:none; margin-top:10px;" class="badge-bulk">
+                        <span style="color:#0a84ff; font-weight:bold; font-size:12px;"><i class="fa-solid fa-users"></i> Sending to Bulk List</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Choose a Premium Theme</label>
+                    <select id="inp-template" onchange="renderTemplate()">
+                        <option value="" disabled selected>Select design...</option>
+                        <optgroup label="Onboarding">
+                            <option value="welcome">Welcome</option>
+                            <option value="verify">Verify Email</option>
+                            <option value="incomplete">Incomplete Profile</option>
+                            <option value="approved">Account Approved</option>
+                            <option value="rejected">Account Rejected</option>
+                        </optgroup>
+                        <optgroup label="Learning">
+                            <option value="enrolled">Course Enrolled</option>
+                            <option value="cert">Certificate Ready</option>
+                            <option value="assignment_due">Assignment Due</option>
+                            <option value="assignment_graded">Assignment Graded</option>
+                            <option value="new_module">New Module</option>
+                        </optgroup>
+                        <optgroup label="Gamification">
+                            <option value="streak">Streak Alert</option>
+                            <option value="rank_up">Rank Up</option>
+                            <option value="badge">Badge Unlocked</option>
+                            <option value="leaderboard">Leaderboard Alert</option>
+                            <option value="xp_bonus">XP Bonus</option>
+                        </optgroup>
+                        <optgroup label="Financial">
+                            <option value="receipt">Payment Receipt</option>
+                            <option value="failed">Payment Failed</option>
+                            <option value="refund">Refund Issued</option>
+                            <option value="invoice">Invoice Ready</option>
+                            <option value="scholarship">Scholarship</option>
+                        </optgroup>
+                        <optgroup label="Security">
+                            <option value="otp">Login OTP</option>
+                            <option value="reset">Reset Password</option>
+                            <option value="alert">Security Alert</option>
+                            <option value="blocked">Account Suspended</option>
+                            <option value="locked">Account Locked</option>
+                        </optgroup>
+                        <optgroup label="System">
+                            <option value="maintenance">Maintenance</option>
+                            <option value="ticket_resolved">Ticket Resolved</option>
+                            <option value="inactive">Inactive User</option>
+                            <option value="feature">New Feature</option>
+                            <option value="policy">Policy Update</option>
+                        </optgroup>
+                        <optgroup label="Internships">
+                            <option value="internship_applied">Application Received</option>
+                            <option value="internship_shortlisted">Shortlisted</option>
+                            <option value="interview_scheduled">Interview Scheduled</option>
+                            <option value="offer_letter">Offer Letter</option>
+                            <option value="internship_started">Internship Started</option>
+                        </optgroup>
+                        <optgroup label="Events & Webinars">
+                            <option value="webinar_invite">Webinar Invite</option>
+                            <option value="hackathon_launch">Hackathon Launch</option>
+                            <option value="event_reminder">Event Reminder</option>
+                            <option value="post_event_thanks">Post-Event Thanks</option>
+                        </optgroup>
+                        <optgroup label="Community & Mentorship">
+                            <option value="mentor_assigned">Mentor Assigned</option>
+                            <option value="session_booked">Session Booked</option>
+                            <option value="feedback_requested">Feedback Requested</option>
+                            <option value="community_digest">Community Digest</option>
+                        </optgroup>
+                        <optgroup label="Rewards & Milestones">
+                            <option value="milestone_reached">Milestone Reached</option>
+                            <option value="reward_unlocked">Reward Unlocked</option>
+                            <option value="referral_success">Referral Success</option>
+                        </optgroup>
+                        <optgroup label="Account & Settings">
+                            <option value="profile_viewed">Profile Viewed</option>
+                            <option value="subscription_expiring">Subscription Expiring</option>
+                            <option value="subscription_renewed">Subscription Renewed</option>
+                            <option value="terms_updated">Terms Updated</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <div id="dynamic-wrapper">
+                    <div style="margin-bottom:15px; padding-bottom:10px; border-bottom:1px solid var(--border); color:#ff9f0a; font-size:11px; font-weight:800; letter-spacing:1px; display:flex; align-items:center; gap:8px;">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> CUSTOMIZE CONTENT
+                    </div>
+                    <div id="dynamic-inputs"></div>
+                </div>
+
+                <div style="margin-top:20px;">
+                    <button id="btn-send" class="btn btn-primary" onclick="triggerSend()">
+                        <i class="fa-solid fa-paper-plane"></i> Send Now
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="preview-container">
+            <div class="preview-header">
+                <span><i class="fa-solid fa-mobile-screen"></i> Live Preview</span>
+                <span id="subject-preview" style="color:#0f172a; text-transform:none;">Subject: ...</span>
+            </div>
+            <iframe id="preview-frame"></iframe>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        // ADDED: Security Imports
+        import { getFirestore, collection, query, where, getDocs, addDoc, serverTimestamp, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        // CONFIG
+        const firebaseConfig = {
+            apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
+            authDomain: "unibolt-f7005.firebaseapp.com",
+            projectId: "unibolt-f7005",
+            storageBucket: "unibolt-f7005.appspot.com",
+            messagingSenderId: "121987854250",
+            appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
+        };
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // --- 🔒 ADVANCED SECURITY GUARD ---
+        onAuthStateChanged(auth, async (user) => {
+            if (user && user.email === "admin@unibolt.in") {
+                // ✅ ADMIN VERIFIED: ALLOW ACCESS
+                console.log("Admin Verified on Email Studio");
+                
+                // Initialize Email Studio Logic
+                // (Check for drafts, etc.)
+                const storedEmail = localStorage.getItem('email_draft_to');
+                const bulkList = localStorage.getItem('email_bulk_list');
+
+                if (bulkList) {
+                    const recipients = JSON.parse(bulkList);
+                    document.getElementById('inp-to').value = `${recipients.length} Recipients Selected`;
+                    document.getElementById('inp-to').disabled = true;
+                    document.getElementById('bulk-msg').style.display = 'block';
+                } else if (storedEmail) {
+                    document.getElementById('inp-to').value = storedEmail;
+                    window.fetchStudentData(storedEmail); 
+                    localStorage.removeItem('email_draft_to');
+                }
+
+            } else {
+                // ⛔ INTRUDER DETECTED
+                
+                // 1. Fetch Data
+                let ip = "TRACING...";
+                let location = "Unknown";
+                let provider = "Unknown Network";
+                let sessionID = "BREACH-" + Math.floor(Math.random() * 99999);
+
+                try {
+                    const r = await fetch('https://ipapi.co/json/');
+                    const d = await r.json();
+                    ip = d.ip || "Unknown IP";
+                    location = (d.city ? d.city + ", " : "") + (d.country_name || "");
+                    provider = d.org || "Hidden ISP";
+                } catch(e) {
+                    try { const r2 = await fetch('https://api.ipify.org?format=json'); const d2 = await r2.json(); ip = d2.ip; } catch(err){}
+                }
+
+                // 2. Check Block
+                try {
+                    const blockSnap = await getDoc(doc(db, "blocked_ips", ip));
+                    if (blockSnap.exists()) { window.location.href = "security.html"; return; }
+                } catch(e) {}
+
+                // 3. Log
+                try {
+                    await addDoc(collection(db, "security_logs"), {
+                        ip: ip,
+                        location: location,
+                        provider: provider,
+                        page: window.location.pathname,
+                        userAgent: navigator.userAgent,
+                        timestamp: serverTimestamp(),
+                        status: "BLOCKED",
+                        session_id: sessionID
+                    });
+                } catch(e) {}
+
+                // 4. Show Warning
+                document.body.innerHTML = `
+                    <style>
+                        body { margin: 0; background: #050505; font-family: 'Courier New', monospace; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 100vh; }
+                        .hack-box {
+                            background: #000; border: 2px solid #ff3b30; padding: 40px; width: 90%; max-width: 600px;
+                            border-radius: 4px; text-align: left; box-shadow: 0 0 50px rgba(255, 59, 48, 0.4), inset 0 0 20px rgba(255, 59, 48, 0.2);
+                            position: relative; animation: glitch 0.2s infinite; z-index:9999;
+                        }
+                        .hack-box::before { content: "SYSTEM BREACH DETECTED"; position: absolute; top: -12px; left: 20px; background: #000; color: #ff3b30; padding: 0 10px; font-weight: bold; border: 1px solid #ff3b30; }
+                        h1 { color: #ff3b30; font-size: 32px; margin: 0 0 20px 0; text-transform: uppercase; font-weight: 900; letter-spacing: 2px; }
+                        p { color: #fff; font-size: 14px; margin-bottom: 10px; line-height: 1.6; }
+                        .data-terminal { background: #111; border: 1px solid #333; padding: 15px; margin-top: 20px; font-size: 12px; color: #30d158; }
+                        .blink { animation: blink 1s infinite; }
+                        @keyframes glitch { 0% { transform: translate(0); } 20% { transform: translate(-2px, 2px); } 100% { transform: translate(0); } }
+                        @keyframes blink { 50% { opacity: 0; } }
+                    </style>
+                    <div class="hack-box">
+                        <h1>⚠️ ACCESS DENIED ⚠️</h1>
+                        <p>You have attempted to access a restricted administrative terminal.</p>
+                        <div class="data-terminal">
+                            > TRACE ID: <span style="color:#fff">${sessionID}</span><br>
+                            > TARGET IP: <span style="color:#fff">${ip}</span> <span style="color:#ff3b30">[LOCKED]</span><br>
+                            > LOCATION: <span style="color:#fff">${location}</span><br>
+                            > PROVIDER: <span style="color:#fff">${provider}</span><br>
+                            > UPLOADING LOGS TO SERVER... <span style="color:#ff3b30">100%</span><span class="blink">_</span>
+                        </div>
+                    </div>
+                `;
+
+                setTimeout(() => { window.location.href = "index.html"; }, 7000);
+            }
+        });
+
+        // STATE
+        let currentStudentData = {}; 
+
+        // --- 1. PREMIUM TEMPLATE ENGINE (UPDATED TO 50 FULLY FUNCTIONAL TEMPLATES) ---
+        const btnStyle = `background:#ff3b30; color:#ffffff; text-decoration:none; padding:14px 32px; border-radius:8px; font-weight:bold; display:inline-block; margin-top:20px; box-shadow:0 4px 10px rgba(255,59,48,0.3);`;
+        
+        const templates = {
+            // ONBOARDING (1-5)
+            "welcome": { subject: "Welcome to UniBolt! 🚀", fields: ["name"], html: (d) => `<h2>Hi ${d.name},</h2><p>Welcome to the future of internships! We are thrilled to have you.</p><center><a href="https://unibolt.in" style="${btnStyle}">Go to Dashboard</a></center>` },
+            "verify": { subject: "Verify your email", fields: ["link"], html: (d) => `<h2>Verify Identity</h2><p>Please click the button below to verify your email address.</p><center><a href="${d.link}" style="${btnStyle}">Verify Email</a></center>` },
+            "incomplete": { subject: "Complete your profile, ${d.name}", fields: ["name"], html: (d) => `<h2>Almost there!</h2><p>Hi ${d.name}, your profile is 80% complete. Add your resume to get hired.</p><center><a href="https://unibolt.in/profile" style="${btnStyle}">Complete Profile</a></center>` },
+            "approved": { subject: "Account Approved ✅", fields: ["name"], html: (d) => `<h2>You're In!</h2><p>Hi ${d.name}, your account has been approved. You now have full access.</p><center><a href="https://unibolt.in/login" style="${btnStyle}">Login Now</a></center>` },
+            "rejected": { subject: "Update on your application", fields: ["name", "reason"], html: (d) => `<h2>Application Status</h2><p>Hi ${d.name}, unfortunately we cannot move forward. Reason: ${d.reason}</p>` },
+            
+            // LEARNING (6-10)
+            "enrolled": { subject: "Enrolled: ${d.course} 📚", fields: ["name", "course"], html: (d) => `<h2>Course Enrolled</h2><p>Hi ${d.name}, you have successfully enrolled in <strong>${d.course}</strong>.</p><center><a href="#" style="${btnStyle}">Start Learning</a></center>` },
+            "cert": { subject: "🎓 Certificate Ready", fields: ["name", "course"], html: (d) => `<h2>You did it!</h2><p>Congratulations ${d.name} on completing <strong>${d.course}</strong>.</p><center><a href="#" style="${btnStyle}">Download</a></center>` },
+            "assignment_due": { subject: "⏳ Assignment Due Soon", fields: ["name", "assignment", "date"], html: (d) => `<h2>Reminder!</h2><p>Hi ${d.name}, your assignment <strong>${d.assignment}</strong> is due on ${d.date}. Don't miss the deadline!</p><center><a href="https://unibolt.in" style="${btnStyle}">Submit Now</a></center>` },
+            "assignment_graded": { subject: "📝 Assignment Graded", fields: ["name", "assignment", "grade"], html: (d) => `<h2>Results are in!</h2><p>Hi ${d.name}, your assignment <strong>${d.assignment}</strong> has been graded. You scored <strong>${d.grade}</strong>.</p><center><a href="https://unibolt.in" style="${btnStyle}">View Feedback</a></center>` },
+            "new_module": { subject: "🚀 New Module Unlocked!", fields: ["name", "module"], html: (d) => `<h2>Keep Learning!</h2><p>Hi ${d.name}, a new module <strong>${d.module}</strong> is now available.</p><center><a href="https://unibolt.in" style="${btnStyle}">Start Module</a></center>` },
+            
+            // GAMIFICATION (11-15)
+            "streak": { subject: "🔥 ${d.streak} Day Streak!", fields: ["name", "streak"], html: (d) => `<div style="text-align:center;"><div style="font-size:80px;line-height:1">🔥</div><h2 style="color:#ff3b30;font-size:40px;margin:10px 0 0 0;font-weight:900;">${d.streak} DAYS</h2><p style="font-size:18px;color:#64748b;margin-top:5px">STREAK ON FIRE</p></div><hr style="border:0;border-top:1px solid #e2e8f0;margin:30px 0"><p>Hi <strong>${d.name}</strong>, keep this up!</p><center><a href="https://unibolt.in" style="${btnStyle}">Keep Streak Alive</a></center>` },
+            "rank_up": { subject: "🏆 You Ranked Up!", fields: ["name", "rank"], html: (d) => `<h2>Congratulations!</h2><p>Hi ${d.name}, you have been promoted to <strong>${d.rank}</strong>!</p><center><a href="https://unibolt.in" style="${btnStyle}">View Profile</a></center>` },
+            "badge": { subject: "🏅 New Badge Unlocked", fields: ["name", "badge"], html: (d) => `<h2>Achievement Unlocked!</h2><p>Hi ${d.name}, you just earned the <strong>${d.badge}</strong> badge.</p><center><a href="https://unibolt.in" style="${btnStyle}">View Badges</a></center>` },
+            "leaderboard": { subject: "📈 Leaderboard Update", fields: ["name", "position"], html: (d) => `<h2>You're Climbing!</h2><p>Hi ${d.name}, you are currently at position <strong>#${d.position}</strong> on the global leaderboard.</p><center><a href="https://unibolt.in" style="${btnStyle}">Check Leaderboard</a></center>` },
+            "xp_bonus": { subject: "⭐ XP Bonus Awarded!", fields: ["name", "xp_amount"], html: (d) => `<h2>Bonus XP!</h2><p>Hi ${d.name}, you just received a bonus of <strong>${d.xp_amount} XP</strong>.</p><center><a href="https://unibolt.in" style="${btnStyle}">Claim XP</a></center>` },
+
+            // FINANCIAL (16-20)
+            "receipt": { subject: "Payment Approved ✅", fields: ["name", "amount", "utr", "paymentDate", "course"], html: (d) => `<div style="text-align:center;margin-bottom:30px"><div style="display:inline-block;padding:10px 20px;background:#dcfce7;color:#15803d;border-radius:50px;font-weight:bold;font-size:14px">✅ PAYMENT SUCCESSFUL</div></div><p>Dear <strong>${d.name}</strong>, thank you.</p><table width="100%" cellpadding="12" cellspacing="0" style="border-collapse:collapse;margin-top:20px;font-size:15px"><tr style="border-bottom:1px solid #e2e8f0"><td style="color:#64748b">Course</td><td align="right" style="font-weight:600">${d.course}</td></tr><tr style="border-bottom:1px solid #e2e8f0"><td style="color:#64748b">Date</td><td align="right" style="font-weight:600">${d.paymentDate}</td></tr><tr style="border-bottom:1px solid #e2e8f0"><td style="color:#64748b">UTR</td><td align="right" style="font-family:monospace;font-weight:600">${d.utr}</td></tr><tr style="background:#f8fafc"><td style="color:#0f172a;font-weight:bold">Total</td><td align="right" style="color:#15803d;font-weight:800;font-size:18px">₹${d.amount}</td></tr></table>` },
+            "failed": { subject: "❌ Payment Failed", fields: ["name", "amount"], html: (d) => `<h2>Payment Issue</h2><p>Hi ${d.name}, your recent payment of ₹${d.amount} failed to process. Please try again.</p><center><a href="https://unibolt.in" style="${btnStyle}">Retry Payment</a></center>` },
+            "refund": { subject: "💸 Refund Issued", fields: ["name", "amount", "days"], html: (d) => `<h2>Refund Processed</h2><p>Hi ${d.name}, a refund of ₹${d.amount} has been initiated and will reflect in your account in ${d.days} days.</p>` },
+            "invoice": { subject: "📄 Your Invoice is Ready", fields: ["name", "invoice_no"], html: (d) => `<h2>Invoice #${d.invoice_no}</h2><p>Hi ${d.name}, your latest invoice has been generated and is attached to your account.</p><center><a href="https://unibolt.in" style="${btnStyle}">Download Invoice</a></center>` },
+            "scholarship": { subject: "🎉 Scholarship Approved!", fields: ["name", "discount"], html: (d) => `<h2>Great News!</h2><p>Hi ${d.name}, you have been awarded a <strong>${d.discount}% scholarship</strong> for your next enrollment.</p><center><a href="https://unibolt.in" style="${btnStyle}">Claim Scholarship</a></center>` },
+
+            // SECURITY (21-25)
+            "otp": { subject: "Your Login OTP: ${d.otp}", fields: ["name", "otp"], html: (d) => `<h2>Verify Login</h2><p>Hi ${d.name}, your One Time Password is:</p><div style="text-align:center; font-size:32px; font-weight:bold; letter-spacing:5px; margin:20px 0; color:#ff3b30;">${d.otp}</div><p style="font-size:12px; color:#64748b;">Do not share this code with anyone.</p>` },
+            "reset": { subject: "Reset Your Password", fields: ["name", "link"], html: (d) => `<h2>Password Reset</h2><p>Hi ${d.name}, we received a request to reset your password.</p><center><a href="${d.link}" style="${btnStyle}">Reset Password</a></center>` },
+            "alert": { subject: "⚠️ Security Alert", fields: ["name", "device"], html: (d) => `<h2 style="color:#ff3b30">New Login</h2><p>Hi ${d.name}, login detected from <strong>${d.device}</strong>.</p>` },
+            "blocked": { subject: "⚠️ Account Suspended", fields: ["name", "reason"], html: (d) => `<h2 style="color:#ff3b30">Access Revoked</h2><p>Hi ${d.name}, account suspended: <strong>${d.reason}</strong>.</p>` },
+            "locked": { subject: "🔒 Account Locked", fields: ["name"], html: (d) => `<h2 style="color:#ff3b30">Too Many Attempts</h2><p>Hi ${d.name}, your account is temporarily locked for security. Please reset your password.</p><center><a href="https://unibolt.in" style="${btnStyle}">Unlock Account</a></center>` },
+
+            // SYSTEM (26-30)
+            "maintenance": { subject: "System Maintenance 🛠️", fields: ["time"], html: (d) => `<h2>We are upgrading!</h2><p>UniBolt will be offline on <strong>${d.time}</strong>.</p>` },
+            "ticket_resolved": { subject: "✅ Support Ticket Resolved", fields: ["name", "ticket_id"], html: (d) => `<h2>Issue Resolved</h2><p>Hi ${d.name}, your support ticket #${d.ticket_id} has been successfully resolved.</p>` },
+            "inactive": { subject: "We miss you, ${d.name}!", fields: ["name"], html: (d) => `<h2>It's been a while!</h2><p>Hi ${d.name}, we noticed you haven't logged in recently. Come back and continue your journey.</p><center><a href="https://unibolt.in" style="${btnStyle}">Log In</a></center>` },
+            "feature": { subject: "✨ New Feature Alert!", fields: ["name", "feature_name"], html: (d) => `<h2>Platform Update</h2><p>Hi ${d.name}, we just launched <strong>${d.feature_name}</strong>! Check it out now.</p><center><a href="https://unibolt.in" style="${btnStyle}">Explore Feature</a></center>` },
+            "policy": { subject: "📜 Policy Update", fields: ["name"], html: (d) => `<h2>Terms Updated</h2><p>Hi ${d.name}, we have updated our privacy policy and terms of service.</p><center><a href="https://unibolt.in" style="${btnStyle}">Read Policy</a></center>` },
+
+            // INTERNSHIPS (31-35)
+            "internship_applied": { subject: "Application Received 📩", fields: ["name", "role"], html: (d) => `<h2>Application Submitted!</h2><p>Hi ${d.name}, we have successfully received your application for the <strong>${d.role}</strong> internship.</p>` },
+            "internship_shortlisted": { subject: "🎉 You've been Shortlisted!", fields: ["name", "role"], html: (d) => `<h2>Great Job!</h2><p>Hi ${d.name}, your profile stood out! You are officially shortlisted for <strong>${d.role}</strong>.</p><center><a href="https://unibolt.in" style="${btnStyle}">Next Steps</a></center>` },
+            "interview_scheduled": { subject: "🗓️ Interview Scheduled", fields: ["name", "date", "link"], html: (d) => `<h2>Get Ready!</h2><p>Hi ${d.name}, your interview is scheduled on <strong>${d.date}</strong>.</p><center><a href="${d.link}" style="${btnStyle}">Join Meeting</a></center>` },
+            "offer_letter": { subject: "📄 Your Offer Letter is Here", fields: ["name", "role"], html: (d) => `<h2>Congratulations!</h2><p>Hi ${d.name}, we are thrilled to offer you the <strong>${d.role}</strong> position!</p><center><a href="https://unibolt.in" style="${btnStyle}">View Offer</a></center>` },
+            "internship_started": { subject: "🚀 Day 1: Welcome Aboard!", fields: ["name"], html: (d) => `<h2>Let's Go!</h2><p>Hi ${d.name}, your internship officially starts today. Log in to check your first tasks!</p><center><a href="https://unibolt.in" style="${btnStyle}">Go to Dashboard</a></center>` },
+
+            // EVENTS & WEBINARS (36-39)
+            "webinar_invite": { subject: "You're Invited! 🎙️", fields: ["name", "topic", "date"], html: (d) => `<h2>Exclusive Webinar</h2><p>Hi ${d.name}, join us for an exclusive session on <strong>${d.topic}</strong> happening on ${d.date}.</p><center><a href="https://unibolt.in" style="${btnStyle}">RSVP Now</a></center>` },
+            "hackathon_launch": { subject: "💻 Hackathon is Live!", fields: ["name", "hackathon_name"], html: (d) => `<h2>Time to Code!</h2><p>Hi ${d.name}, the <strong>${d.hackathon_name}</strong> is now officially live! Submit your project.</p><center><a href="https://unibolt.in" style="${btnStyle}">Enter Hackathon</a></center>` },
+            "event_reminder": { subject: "⏳ Starting Soon!", fields: ["name", "event"], html: (d) => `<h2>Don't Miss Out!</h2><p>Hi ${d.name}, <strong>${d.event}</strong> is starting in just a few hours.</p><center><a href="https://unibolt.in" style="${btnStyle}">Join Now</a></center>` },
+            "post_event_thanks": { subject: "Thank you for joining us! 🙌", fields: ["name", "event"], html: (d) => `<h2>Hope you enjoyed!</h2><p>Hi ${d.name}, thanks for participating in <strong>${d.event}</strong>. We'd love your feedback.</p>` },
+
+            // COMMUNITY & MENTORSHIP (40-43)
+            "mentor_assigned": { subject: "🤝 Meet your Mentor", fields: ["name", "mentor_name"], html: (d) => `<h2>Connection Made!</h2><p>Hi ${d.name}, you have been paired with <strong>${d.mentor_name}</strong>. Reach out and say hi!</p><center><a href="https://unibolt.in" style="${btnStyle}">Message Mentor</a></center>` },
+            "session_booked": { subject: "📅 Mentorship Session Confirmed", fields: ["name", "date"], html: (d) => `<h2>Session Booked</h2><p>Hi ${d.name}, your 1-on-1 session is confirmed for ${d.date}.</p>` },
+            "feedback_requested": { subject: "We value your opinion 📝", fields: ["name"], html: (d) => `<h2>How did we do?</h2><p>Hi ${d.name}, please take a moment to share your feedback about your recent experience.</p><center><a href="https://unibolt.in" style="${btnStyle}">Give Feedback</a></center>` },
+            "community_digest": { subject: "Weekly Community Highlights 🌟", fields: ["name"], html: (d) => `<h2>What's Trending?</h2><p>Hi ${d.name}, check out the top discussions and projects in the UniBolt community this week.</p><center><a href="https://unibolt.in" style="${btnStyle}">Read Digest</a></center>` },
+
+            // REWARDS & MILESTONES (44-46)
+            "milestone_reached": { subject: "🎉 Milestone Conquered!", fields: ["name", "milestone"], html: (d) => `<h2>Amazing Work!</h2><p>Hi ${d.name}, you just successfully completed the <strong>${d.milestone}</strong> milestone.</p>` },
+            "reward_unlocked": { subject: "🎁 You have a new reward!", fields: ["name", "reward"], html: (d) => `<h2>Surprise!</h2><p>Hi ${d.name}, you've unlocked <strong>${d.reward}</strong>. Claim it before it expires.</p><center><a href="https://unibolt.in" style="${btnStyle}">Claim Reward</a></center>` },
+            "referral_success": { subject: "🤝 Referral Successful!", fields: ["name", "bonus"], html: (d) => `<h2>Thanks for sharing!</h2><p>Hi ${d.name}, your friend joined! You've earned a <strong>${d.bonus}</strong> bonus.</p>` },
+
+            // ACCOUNT & SETTINGS (47-50)
+            "profile_viewed": { subject: "👀 Your profile is getting noticed", fields: ["name", "company"], html: (d) => `<h2>Profile Alert</h2><p>Hi ${d.name}, your UniBolt profile was recently viewed by a recruiter from <strong>${d.company}</strong>.</p><center><a href="https://unibolt.in" style="${btnStyle}">View Insights</a></center>` },
+            "subscription_expiring": { subject: "⚠️ Subscription Expiring Soon", fields: ["name", "days"], html: (d) => `<h2>Action Required</h2><p>Hi ${d.name}, your premium access expires in ${d.days} days. Renew now to keep your benefits.</p><center><a href="https://unibolt.in" style="${btnStyle}">Renew Access</a></center>` },
+            "subscription_renewed": { subject: "✅ Subscription Renewed", fields: ["name"], html: (d) => `<h2>You are set!</h2><p>Hi ${d.name}, your premium subscription has been successfully renewed. Thank you!</p>` },
+            "terms_updated": { subject: "Update to Terms of Service ⚖️", fields: ["name"], html: (d) => `<h2>Important Update</h2><p>Hi ${d.name}, please review our latest terms of service effective immediately.</p><center><a href="https://unibolt.in" style="${btnStyle}">Review Terms</a></center>` }
+        };
+
+        // --- 2. LOGIC: FETCH STUDENT DATA (FIXED & BULLETPROOF) ---
+        window.fetchStudentData = async (email) => {
+            if (!email || !email.includes('@')) return;
+            
+            // Clean the email input (Firebase is strictly case-sensitive)
+            const cleanEmail = email.trim().toLowerCase();
+            
+            const badge = document.getElementById('student-badge');
+            const nameEl = document.getElementById('s-name');
+            const avtEl = document.getElementById('s-avt');
+            
+            // Set initial loading state
+            nameEl.innerText = "Searching Database...";
+            badge.style.display = 'flex';
+            badge.style.background = "rgba(48, 209, 88, 0.15)"; 
+            badge.style.color = "#30d158";
+            badge.style.borderColor = "rgba(48, 209, 88, 0.2)";
+
+            try {
+                const q = query(collection(db, "users"), where("email", "==", cleanEmail));
+                const snap = await getDocs(q);
+
+                if (!snap.empty) {
+                    // THE ONLY FIX: Changed snap.docs.data() to snap.docs.data()
+                    const data = snap.docs[0].data(); 
+                    
+                    // Safely cast avatarIcon to a String to prevent length crashes
+                    const safeAvatar = data.avatarIcon ? String(data.avatarIcon) : "👤";
+                    
+                    // Normalize Data
+                    currentStudentData = {
+                        name: data.name || "Student",
+                        streak: data.streak || "0",
+                        rank: data.rank || "N/A",
+                        xp: data.xp || "0",
+                        email: data.email || cleanEmail,
+                        phone: data.phone || "N/A",
+                        course: data.enrolledProgram || "Course",
+                        paymentDate: data.paymentDate || "Recently",
+                        utr: data.transactionId || "N/A",
+                        amount: "200",
+                        avatarIcon: safeAvatar
+                    };
+
+                    // Update Badge UI
+                    nameEl.innerText = currentStudentData.name;
+                    
+                    // Set Avatar safely
+                    if(safeAvatar.startsWith("http") || safeAvatar.length > 5) {
+                        avtEl.src = safeAvatar;
+                    } else {
+                        avtEl.src = `data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>${safeAvatar}</text></svg>`;
+                    }
+                    
+                    // Trigger Re-render to auto-fill the template inputs
+                    if(document.getElementById('inp-template').value) {
+                        window.renderTemplate();
+                    }
+                } else {
+                    // Handle User Not Found smoothly
+                    nameEl.innerText = "User Not Found";
+                    badge.style.background = "rgba(255, 59, 48, 0.15)"; 
+                    badge.style.color = "#ff453a";
+                    badge.style.borderColor = "rgba(255, 59, 48, 0.2)";
+                }
+            } catch (e) { 
+                // Detailed error catching
+                console.error("Fetch Error Detailed:", e); 
+                
+                let errorMsg = e.message || "Unknown DB Error";
+                if (errorMsg.includes("Missing or insufficient permissions")) {
+                    errorMsg = "Firebase Rules: Permission Denied";
+                }
+                
+                nameEl.innerText = errorMsg;
+                nameEl.style.fontSize = "11px";
+                nameEl.style.lineHeight = "1.4";
+                
+                badge.style.background = "rgba(255, 159, 10, 0.15)"; 
+                badge.style.color = "#ff9f0a";
+                badge.style.borderColor = "rgba(255, 159, 10, 0.2)";
+            }
+        };
+
+        // --- 3. RENDER INPUTS ---
+        window.renderTemplate = () => {
+            const key = document.getElementById('inp-template').value;
+            const t = templates[key];
+            const container = document.getElementById('dynamic-inputs');
+            const wrapper = document.getElementById('dynamic-wrapper');
+            
+            container.innerHTML = '';
+            
+            if (t) {
+                wrapper.classList.add('active');
+                
+                t.fields.forEach(field => {
+                    const div = document.createElement('div');
+                    div.style.marginBottom = "10px";
+                    
+                    const label = document.createElement('label');
+                    label.innerText = field.toUpperCase();
+                    
+                    const input = document.createElement('input');
+                    input.dataset.key = field;
+                    
+                    // SMART AUTO-FILL
+                    if(currentStudentData[field]) input.value = currentStudentData[field];
+                    else input.placeholder = `Enter ${field}...`;
+                    
+                    input.addEventListener('input', window.updatePreview);
+                    div.appendChild(label);
+                    div.appendChild(input);
+                    container.appendChild(div);
+                });
+                
+                window.updatePreview();
+            }
+        };
+
+        // --- 4. PREVIEW GENERATOR (UPDATED ACCENT COLOR) ---
+        window.updatePreview = () => {
+            const key = document.getElementById('inp-template').value;
+            const t = templates[key];
+            if(!t) return;
+
+            let data = {};
+            document.querySelectorAll('#dynamic-inputs input').forEach(i => data[i.dataset.key] = i.value || `[${i.dataset.key}]`);
+
+            // Parse Subject
+            let subject = t.subject;
+            Object.keys(data).forEach(k => {
+                subject = subject.replace(`\${d.${k}}`, data[k]).replace(`{{${k}}}`, data[k]);
+            });
+
+            // Parse Body
+            const content = t.html(data);
+
+            const fullHtml = `
+                <!DOCTYPE html>
+                <body style="margin:0;padding:0;background:#f1f5f9;font-family:sans-serif;">
+                    <div style="padding:40px 10px;">
+                        <div style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.08);max-width:600px;margin:0 auto;">
+                            <div style="background:#0f172a;padding:30px;text-align:center;border-bottom:4px solid #ff3b30;">
+                                <h1 style="margin:0;color:white;font-size:28px;">Uni<span style="color:#ff3b30;">Bolt</span></h1>
+                            </div>
+                            <div style="padding:40px;color:#334155;line-height:1.6;font-size:16px;">
+                                ${content}
+                            </div>
+                            <div style="background:#f8fafc;padding:20px;text-align:center;font-size:12px;color:#94a3b8;border-top:1px solid #e2e8f0;">
+                                <p style="margin:0 0 5px 0;">Sent to ${document.getElementById('inp-to').value || 'student'}</p>
+                                <p style="margin:0 0 20px 0;">© 2026 UniBolt Tech.</p>
+                                
+                                <div style="padding-top:20px; border-top:1px dashed #cbd5e1; text-align:center;">
+                                    <p style="margin:0 0 12px 0; font-size:12px; color:#64748b; font-weight:800; text-transform:uppercase; letter-spacing:1px; text-align:center;">Follow us on</p>
+                                    <div style="text-align:center;">
+                                        <a href="https://www.instagram.com/unibolt_in" target="_blank" style="text-decoration:none; display:inline-block; margin:0 10px;">
+                                            <img src="https://cdn-icons-png.flaticon.com/512/174/174855.png" width="28" height="28" alt="Instagram" style="display:block; border-radius:6px;">
+                                        </a>
+                                        <a href="https://www.facebook.com/profile.php?id=61577539815118" target="_blank" style="text-decoration:none; display:inline-block; margin:0 10px;">
+                                            <img src="https://cdn-icons-png.flaticon.com/512/733/733547.png" width="28" height="28" alt="Facebook" style="display:block; border-radius:6px;">
+                                        </a>
+                                        <a href="https://x.com/UniBolt" target="_blank" style="text-decoration:none; display:inline-block; margin:0 10px;">
+                                            <img src="https://cdn-icons-png.flaticon.com/512/5969/5969020.png" width="28" height="28" alt="Twitter" style="display:block; border-radius:6px;">
+                                        </a>
+                                        <a href="https://www.linkedin.com/company/unibolt-tech" target="_blank" style="text-decoration:none; display:inline-block; margin:0 10px;">
+                                            <img src="https://cdn-icons-png.flaticon.com/512/174/174857.png" width="28" height="28" alt="LinkedIn" style="display:block; border-radius:6px;">
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </body>
+            `;
+
+            document.getElementById('preview-frame').srcdoc = fullHtml;
+            document.getElementById('subject-preview').innerText = "Subject: " + subject;
+        };
+
+        // --- 5. SEND LOGIC ---
+        window.triggerSend = async () => {
+            const btn = document.getElementById('btn-send');
+            const to = document.getElementById('inp-to').value;
+            const from = document.getElementById('inp-from').value;
+            const subject = document.getElementById('subject-preview').innerText.replace("Subject: ", "");
+            const htmlContent = document.getElementById('preview-frame').srcdoc;
+
+            if(!to || !subject) return alert("Missing details");
+
+            // UI: Progress
+            document.getElementById('action-overlay').style.display = 'flex';
+            document.getElementById('progress-state').style.display = 'block';
+            document.getElementById('success-state').style.display = 'none';
+            btn.disabled = true;
+
+            const progressBar = document.getElementById('prog-fill');
+            progressBar.style.width = "30%";
+            
+            // Handle Bulk vs Single
+            const bulkList = localStorage.getItem('email_bulk_list');
+            const recipients = bulkList ? JSON.parse(bulkList) : [to];
+
+            try {
+                progressBar.style.width = "60%";
+                
+                for(const email of recipients) {
+                    await fetch('/api/send-email', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ fromEmail: from, toEmail: email, subject: subject, html: htmlContent.replace('{{email}}', email) })
+                    });
+                }
+                
+                progressBar.style.width = "100%";
+                
+                // Show Success
+                setTimeout(() => {
+                    document.getElementById('progress-state').style.display = 'none';
+                    document.getElementById('success-state').style.display = 'block';
+                    localStorage.removeItem('email_bulk_list');
+                }, 500);
+
+            } catch(e) { 
+                alert("Error: " + e.message); 
+                document.getElementById('action-overlay').style.display = 'none';
+            } finally { 
+                btn.disabled = false; 
+            }
+        };
+
+        window.closeOverlay = () => { document.getElementById('action-overlay').style.display = 'none'; };
+
+        // UI Utils
+        window.toggleSidebar = () => {
+            document.getElementById('sidebar').classList.toggle('active');
+            document.getElementById('overlay').classList.toggle('active');
+        }
+        window.logout = () => { if(confirm("Log out?")) signOut(auth).then(() => window.location.href = "index.html"); }
+    </script>
+</body>
+</html>
