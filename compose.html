@@ -200,7 +200,9 @@ textarea{resize:none}
   <a><i class="fa-solid fa-gear"></i><span>Settings</span></a>
 </div>
 
-<script>
+<script type="module">
+import { auth, isAdminUser, getAuthHeaders } from "./js/firebase-config.js";
+
 /* STUDENT */
 const student = JSON.parse(sessionStorage.getItem("compose_student")) || {
   name:"Harshit",
@@ -274,20 +276,25 @@ TEMPLATES.forEach(t=>{
 });
 
 /* PREVIEW */
-function openPreview(){
+window.openPreview = function openPreview(){
  if(!SELECTED_HTML) return alert("Select a template");
  previewContent.innerHTML=SELECTED_HTML;
  previewModal.style.display="flex";
-}
-function closePreview(){previewModal.style.display="none";}
+};
+window.closePreview = function closePreview(){previewModal.style.display="none";};
 
 /* SEND */
-async function sendMail(){
+window.sendMail = async function sendMail(){
  if(!SELECTED_HTML) return alert("Select a template");
+ if(!auth.currentUser || !isAdminUser(auth.currentUser)) {
+   alert("Admin authentication required. Redirecting to login.");
+   window.location.href = "mail-login.html";
+   return;
+ }
 
- await fetch("/api/send-email",{
+ const res = await fetch("/api/send-email",{
   method:"POST",
-  headers:{"Content-Type":"application/json"},
+  headers: await getAuthHeaders(),
   body:JSON.stringify({
     fromEmail:from.value,
     toEmail:student.email || "test@example.com",
@@ -297,8 +304,12 @@ async function sendMail(){
   })
  });
 
+ const data = await res.json();
+ if (!res.ok || !data.success) {
+   return alert("Failed: " + (data.message || "Unauthorized"));
+ }
  alert("Email Sent Successfully");
-}
+};
 </script>
 
 </body>

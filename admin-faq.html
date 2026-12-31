@@ -226,6 +226,7 @@
 
         // --- 🔒 ADVANCED SECURITY GUARD (ADDED) ---
         onAuthStateChanged(auth, async (user) => {
+            if (window.__uniboltSigningOut) return;
             if (user && user.email === "admin@unibolt.in") {
                 // ✅ ADMIN VERIFIED: LOAD CONTENT
                 loadFaqs();
@@ -303,7 +304,21 @@
         });
 
         // --- UTILS ---
-        window.logout = function() { if(confirm("Log out?")) signOut(auth).then(() => window.location.href = "index.html"); }
+        const performAdminSignOut = async () => {
+            window.__uniboltSigningOut = true;
+            try {
+                localStorage.removeItem("user_role");
+                localStorage.removeItem("admin_session");
+                sessionStorage.clear();
+                await signOut(auth);
+            } catch (err) {
+                console.error("Sign out error:", err);
+            } finally {
+                window.location.replace("admin-login.html");
+            }
+        };
+        window.logout = performAdminSignOut;
+        window.signOut = performAdminSignOut;
         window.toggleSidebar = function() {
             document.getElementById('sidebar').classList.toggle('active');
             document.getElementById('overlay').classList.toggle('active');

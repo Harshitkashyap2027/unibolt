@@ -1,21 +1,5 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-
-// --- CONFIG ---
-const firebaseConfig = {
-    apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-    authDomain: "unibolt-f7005.firebaseapp.com",
-    projectId: "unibolt-f7005",
-    storageBucket: "unibolt-f7005.appspot.com",
-    messagingSenderId: "121987854250",
-    appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-
-// --- SET YOUR ADMIN EMAIL HERE ---
-const SUPER_ADMIN_EMAIL = "harshit@gmail.com"; 
+import { auth, ADMIN_EMAILS } from "./firebase-config.js";
+import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // --- LOGIN LOGIC ---
 const form = document.getElementById("admin-login-form");
@@ -30,12 +14,11 @@ form.addEventListener("submit", async (e) => {
     btn.innerText = "Verifying...";
     btn.disabled = true;
 
-    const email = emailInp.value;
+    const email = emailInp.value.trim().toLowerCase();
     const pass = passInp.value;
 
-    // 1. Pre-Check: Is this the correct email?
-    // This saves a Firebase call if a random student tries to log in here.
-    if (email !== SUPER_ADMIN_EMAIL) {
+    // 1. Pre-Check: Is this an authorized admin email?
+    if (!ADMIN_EMAILS.includes(email)) {
         showError("Unauthorized ID");
         return;
     }
@@ -80,22 +63,3 @@ style.innerHTML = `
   100% { transform: translateX(0); }
 }`;
 document.head.appendChild(style);
-// Example: Inside your Admin Login Logic
-async function handleLogin() {
-    const username = document.getElementById('admin-user').value;
-    const pass = document.getElementById('admin-pass').value;
-
-    if (username === "admin" && pass === "your-secret-password") {
-        
-        // --- START TRACKING ---
-        // This sends the data to your Monitor Page
-        await logSecurityEvent("LOGIN", "Admin", username, "Successfully logged into Master Control");
-        // --- END TRACKING ---
-
-        window.location.href = "admin.html";
-    } else {
-        // Track failed attempts too for security!
-        await logSecurityEvent("SECURITY_ALERT", "Unknown", username, "FAILED login attempt detected");
-        alert("Invalid Credentials");
-    }
-}

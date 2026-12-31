@@ -1,22 +1,10 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, onSnapshot, updateDoc, collection, query, where, getCountFromServer, getDocs, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-// --- 1. CONFIGURATION ---
-const firebaseConfig = {
-    apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-    authDomain: "unibolt-f7005.firebaseapp.com",
-    projectId: "unibolt-f7005",
-    storageBucket: "unibolt-f7005.appspot.com",
-    messagingSenderId: "121987854250",
-    appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+import { auth, db } from "./firebase-config.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { doc, getDoc, onSnapshot, updateDoc, collection, query, where, getCountFromServer, getDocs, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { isDemoModeUrl } from "./demo-sandbox.js";
 
 const TOTAL_APP_MODULES = 100;
+const isAppDemoMode = isDemoModeUrl(window.location.search);
 
 // --- 2. DOM ELEMENTS (Complete Mapping) ---
 const dom = {
@@ -59,6 +47,9 @@ const dom = {
 
 // --- 3. AUTHENTICATION & MAINTENANCE CHECK ---
 onAuthStateChanged(auth, async (user) => {
+    if (isAppDemoMode) {
+        return;
+    }
     if (user) {
         // A. ADMIN PROTECTION
         if(user.email === "harshit@gmail.com") {

@@ -122,8 +122,9 @@
             .span-7, .span-5 { grid-column: span 1; }
         }
     </style>
+    <link rel="stylesheet" href="css/student-bento-subpages.css">
 </head>
-<body>
+<body class="bento-sub theme-ai">
 
     <div id="sidebar-overlay" class="overlay" onclick="toggleSidebar()"></div>
 
@@ -268,5 +269,6 @@
         document.getElementById('input-name').addEventListener('input', e => document.getElementById('card-name').innerText = e.target.value || "Student Name");
         document.getElementById('input-college').addEventListener('input', e => document.getElementById('card-college').innerText = e.target.value || "College Name");
     </script>
+    <script src="js/student-bento-subpages.js" defer></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import { templates, generateEmailHtml } from './email-theme.js';
+import { auth, getAuthHeaders } from './firebase-config.js';
 
 // --- CONFIG ---
 const API_URL = '/api/send-email';
@@ -130,6 +131,10 @@ window.sendEmail = async function() {
     const key = templateSelect.value;
 
     if (!to || !key) return alert("Select a template and recipient.");
+    if (!auth.currentUser) {
+        log("❌ Error: Admin sign-in required.");
+        return alert("Please sign in as an admin first.");
+    }
 
     btn.innerHTML = 'Sending...';
     btn.disabled = true;
@@ -146,7 +151,7 @@ window.sendEmail = async function() {
         
         const response = await fetch(API_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: await getAuthHeaders(),
             body: JSON.stringify({
                 fromEmail: from,
                 toEmail: to,
@@ -158,11 +163,11 @@ window.sendEmail = async function() {
 
         const resData = await response.json();
 
-        if (resData.success) {
+        if (response.ok && resData.success) {
             log(`✅ Sent Successfully!`);
             alert("Email Sent!");
         } else {
-            throw new Error(resData.message);
+            throw new Error(resData.message || 'Unauthorized or failed');
         }
 
     } catch (error) {

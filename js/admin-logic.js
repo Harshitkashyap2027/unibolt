@@ -1,23 +1,10 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 import { 
-    getFirestore, collection, getDocs, doc, updateDoc, setDoc, deleteDoc, getDoc, query, orderBy, 
+    collection, getDocs, doc, updateDoc, setDoc, deleteDoc, getDoc, query, orderBy, 
     onSnapshot, addDoc, serverTimestamp 
 } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-// --- CONFIG ---
-const firebaseConfig = {
-    apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-    authDomain: "unibolt-f7005.firebaseapp.com",
-    projectId: "unibolt-f7005",
-    storageBucket: "unibolt-f7005.appspot.com",
-    messagingSenderId: "121987854250",
-    appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-};
-
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-const auth = getAuth(app);
+import { db, auth, firebaseConfig } from "./firebase-config.js";
 let allStudents = [];
 
 // --- UTILS ---
@@ -31,11 +18,21 @@ window.showToast = function(message, type = 'success') {
 }
 window.closeModal = (id) => document.getElementById(id).classList.remove("active");
 
-window.logout = function() {
-    window.customConfirm("Are you sure you want to log out?", "reset", () => {
-        signOut(auth).then(() => window.location.href = "index.html");
-    });
-}
+const performAdminSignOut = async () => {
+    window.__uniboltSigningOut = true;
+    try {
+        localStorage.removeItem("user_role");
+        localStorage.removeItem("admin_session");
+        sessionStorage.clear();
+        await signOut(auth);
+    } catch (err) {
+        console.error("Sign out error:", err);
+    } finally {
+        window.location.replace("admin-login.html");
+    }
+};
+window.logout = performAdminSignOut;
+window.signOut = performAdminSignOut;
 
 // --- LOGGING ---
 async function logSecurityEvent(type, role, user, msg) {

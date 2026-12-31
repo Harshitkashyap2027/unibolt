@@ -366,10 +366,25 @@
         const db = getFirestore(app);
 
         onAuthStateChanged(auth, user => {
+            if (window.__uniboltSigningOut) return;
             if (!user || user.email !== 'admin@unibolt.in') window.location.href = 'mail-login.html';
         });
 
-        window.signOut = () => fbSignOut(auth).then(() => window.location.href = 'mail-login.html');
+        const performAdminSignOut = async () => {
+            window.__uniboltSigningOut = true;
+            try {
+                localStorage.removeItem("user_role");
+                localStorage.removeItem("admin_session");
+                sessionStorage.clear();
+                await fbSignOut(auth);
+            } catch (err) {
+                console.error("Sign out error:", err);
+            } finally {
+                window.location.replace("admin-login.html");
+            }
+        };
+        window.logout = performAdminSignOut;
+        window.signOut = performAdminSignOut;
 
         const tbody = document.getElementById("student-table-body");
         const searchInput = document.getElementById('student-search');

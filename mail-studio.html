@@ -367,23 +367,9 @@
     </div>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-        // ADDED: Security Imports
-        import { getFirestore, collection, query, where, getDocs, addDoc, serverTimestamp, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-        import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-
-        // CONFIG
-        const firebaseConfig = {
-            apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-            authDomain: "unibolt-f7005.firebaseapp.com",
-            projectId: "unibolt-f7005",
-            storageBucket: "unibolt-f7005.appspot.com",
-            messagingSenderId: "121987854250",
-            appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-        };
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-        const auth = getAuth(app);
+        import { app, db, auth, getAuthHeaders } from "./js/firebase-config.js";
+        import { collection, query, where, getDocs, addDoc, serverTimestamp, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
         // --- 🔒 ADVANCED SECURITY GUARD ---
         onAuthStateChanged(auth, async (user) => {
@@ -766,12 +752,17 @@
             try {
                 progressBar.style.width = "60%";
                 
+                const authHeaders = await getAuthHeaders();
                 for(const email of recipients) {
-                    await fetch('/api/send-email', {
+                    const response = await fetch('/api/send-email', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
+                        headers: authHeaders,
                         body: JSON.stringify({ fromEmail: from, toEmail: email, subject: subject, html: htmlContent.replace('{{email}}', email) })
                     });
+                    const resJson = await response.json();
+                    if (!response.ok || !resJson.success) {
+                        throw new Error(resJson.message || 'Email request rejected');
+                    }
                 }
                 
                 progressBar.style.width = "100%";

@@ -562,27 +562,14 @@
     <script type="module" src="js/admin-logic.js"></script>
 
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { app, db, auth } from "./js/firebase-config.js";
         // ADDED: Security Imports
-        import { getFirestore, collection, addDoc, serverTimestamp, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-        import { getAuth, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-
-        // CONFIG (Ensure this matches your other files)
-        const firebaseConfig = {
-            apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-            authDomain: "unibolt-f7005.firebaseapp.com",
-            projectId: "unibolt-f7005",
-            storageBucket: "unibolt-f7005.appspot.com",
-            messagingSenderId: "121987854250",
-            appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-        const auth = getAuth(app);
+        import { collection, addDoc, serverTimestamp, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
         // --- 🔒 ADVANCED SECURITY GUARD (INJECTED) ---
         onAuthStateChanged(auth, async (user) => {
+            if (window.__uniboltSigningOut) return;
             if (user && user.email === "admin@unibolt.in") {
                 // ✅ ADMIN VERIFIED: ALLOW ACCESS
                 // (The rest of your admin logic in 'js/admin-logic.js' will run naturally)
@@ -665,9 +652,21 @@
             document.getElementById('overlay').classList.toggle('active');
         }
 
-        window.logout = function() {
-            if(confirm("Log out?")) window.location.href = "index.html"; // In real app, call signOut(auth)
-        }
+        const performAdminSignOut = async () => {
+            window.__uniboltSigningOut = true;
+            try {
+                localStorage.removeItem("user_role");
+                localStorage.removeItem("admin_session");
+                sessionStorage.clear();
+                await signOut(auth);
+            } catch (err) {
+                console.error("Sign out error:", err);
+            } finally {
+                window.location.replace("admin-login.html");
+            }
+        };
+        window.logout = performAdminSignOut;
+        window.signOut = performAdminSignOut;
 
         // --- ADMIN CHANGE LOG ---
         async function loadAdminChangeLog() {

@@ -1,20 +1,6 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore, doc, getDoc, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-// --- CONFIGURATION ---
-const firebaseConfig = {
-    apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-    authDomain: "unibolt-f7005.firebaseapp.com",
-    projectId: "unibolt-f7005",
-    storageBucket: "unibolt-f7005.appspot.com",
-    messagingSenderId: "121987854250",
-    appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+import { auth, db, isAdminUser } from "./js/firebase-config.js";
+import { signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { doc, getDoc, addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 // --- NEW: AUDIT LOGGING FUNCTION ---
 async function logAudit(email, role, type, message) {
@@ -39,9 +25,57 @@ const loginForm = document.getElementById('loginForm');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
 const courseSelect = document.getElementById('courseSelect');
+const courseFieldGroup = document.getElementById('courseFieldGroup');
+const loginModeInput = document.getElementById('loginMode');
+const authCard = document.getElementById('authCard');
+const tabStudent = document.getElementById('tabStudent');
+const tabAdmin = document.getElementById('tabAdmin');
+const loginHeading = document.getElementById('login-heading');
+const loginSubtitle = document.getElementById('login-subtitle');
+const emailLabel = document.getElementById('emailLabel');
 const loginBtn = document.getElementById('loginBtn');
 const btnText = document.getElementById('btnText');
 const togglePassword = document.getElementById('togglePassword');
+
+// --- ROLE MODE SWITCHER (Student / Super Admin) ---
+let currentMode = "student";
+
+function setLoginMode(mode) {
+    currentMode = mode === "admin" ? "admin" : "student";
+    const isAdminMode = currentMode === "admin";
+
+    if (loginModeInput) loginModeInput.value = currentMode;
+    if (authCard) authCard.classList.toggle("is-admin-mode", isAdminMode);
+
+    if (tabStudent) {
+        tabStudent.classList.toggle("active", !isAdminMode);
+        tabStudent.setAttribute("aria-selected", String(!isAdminMode));
+    }
+    if (tabAdmin) {
+        tabAdmin.classList.toggle("active", isAdminMode);
+        tabAdmin.setAttribute("aria-selected", String(isAdminMode));
+    }
+
+    if (courseFieldGroup) courseFieldGroup.classList.toggle("hidden-field", isAdminMode);
+    if (courseSelect) courseSelect.required = !isAdminMode;
+
+    if (loginHeading) loginHeading.innerText = isAdminMode ? "Super Admin Sign In" : "Student Sign In";
+    if (loginSubtitle) {
+        loginSubtitle.innerText = isAdminMode
+            ? "Authorized administrator access to the UniBolt control console."
+            : "Choose your enrolled program track and enter your account credentials.";
+    }
+    if (emailLabel) emailLabel.innerText = isAdminMode ? "Admin Email" : "Student Email";
+    if (emailInput) emailInput.placeholder = isAdminMode ? "admin@unibolt.in" : "student@college.edu";
+    if (btnText) btnText.innerText = isAdminMode ? "Enter Admin Console" : "Access Dashboard";
+}
+
+if (tabStudent && tabAdmin) {
+    tabStudent.addEventListener("click", () => setLoginMode("student"));
+    tabAdmin.addEventListener("click", () => setLoginMode("admin"));
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "admin") setLoginMode("admin");
+}
 
 // --- COURSE MAPPING (DB String -> Redirect Code) ---
 const COURSE_MAP = {
@@ -54,86 +88,83 @@ const COURSE_MAP = {
 loginForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     
-    const email = emailInput.value;
+    const email = emailInput.value.trim();
     const password = passwordInput.value;
-    const selectedDropdownValue = courseSelect.value; // Expecting 'web', 'ai', or 'app' from HTML value=""
+    const selectedDropdownValue = courseSelect ? courseSelect.value : "";
+    const isAdminMode = currentMode === "admin";
+    const resetLabel = isAdminMode ? "Enter Admin Console" : "Access Dashboard";
 
     // 1. Validation
-    if (!selectedDropdownValue) {
+    if (!isAdminMode && !selectedDropdownValue) {
         showToast("Action Required", "Please select your course domain.", "error");
         return;
     }
 
     // 2. UI Loading
-    btnText.innerText = "Authenticating...";
+    btnText.innerText = isAdminMode ? "Verifying Admin..." : "Authenticating...";
     loginBtn.style.opacity = "0.7";
     loginBtn.disabled = true;
 
     try {
-        // 3. Admin Override Check (Before Firebase Auth to save reads/time)
-        if(email.toLowerCase() === "harshit@gmail.com") {
-            // Check password via Firebase first to ensure security
-            await signInWithEmailAndPassword(auth, email, password);
-            
-            // LOG ADMIN ACCESS
+        // 3. Firebase Auth
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        const user = userCredential.user;
+
+        // 4. Super Admin / Admin Verification (Mode switch OR authorized admin email)
+        let hasAdminClaim = false;
+        if (isAdminMode || isAdminUser(user)) {
+            try {
+                const tokenResult = await user.getIdTokenResult();
+                hasAdminClaim = tokenResult.claims?.admin === true || tokenResult.claims?.role === "admin";
+            } catch {
+                hasAdminClaim = false;
+            }
+        }
+
+        const isAuthorizedAdmin = isAdminUser(user) || hasAdminClaim;
+
+        if (isAdminMode) {
+            if (!isAuthorizedAdmin) {
+                await logAudit(email, "Super Admin", "SECURITY_ALERT", "Unauthorized Super Admin portal login attempt");
+                throw new Error("Access Denied! This account is not authorized as a Super Admin.");
+            }
+            await logAudit(email, "Super Admin", "LOGIN", "Super Admin accessed the console via login portal");
+            showToast("Admin Verified", "Opening UniBolt Admin Console...", "success");
+            setTimeout(() => {
+                window.location.href = "admin.html";
+            }, 900);
+            return;
+        }
+
+        if (isAuthorizedAdmin) {
             await logAudit(email, "Admin", "LOGIN", "Master Admin accessed the console");
-            
             window.location.href = "admin.html";
             return;
         }
 
-        // 4. Firebase Auth
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        const user = userCredential.user;
-
-        // 5. Fetch User Data
+        // 5. Fetch Student User Data
         const docRef = doc(db, "users", user.uid);
         const docSnap = await getDoc(docRef);
 
         if (docSnap.exists()) {
             const userData = docSnap.data();
-            
-            // A. Get Real Course from DB (e.g., "AI & Data Science")
-            const enrolledString = userData.enrolledProgram; 
-            
-            // B. Convert DB String to Short Code (e.g., "ai")
+            const enrolledString = userData.enrolledProgram;
             const userCourseCode = COURSE_MAP[enrolledString];
 
-            // C. Get Payment Status
-            const status = userData.paymentStatus;
-
-            // --- SECURITY CHECKS --- //
-
             // Check 1: Course Mismatch
-            // If the user selected 'web' but DB says they are 'ai'
             if (userCourseCode !== selectedDropdownValue) {
-                // LOG SECURITY ALERT
                 await logAudit(email, "Student", "SECURITY_ALERT", `Course Mismatch: Tried to enter ${selectedDropdownValue} but is enrolled in ${enrolledString}`);
-                
-                // Formatting for cleaner error message
                 throw new Error(`Access Denied! You are enrolled in ${enrolledString}, not the selected course.`);
             }
 
-            // Check 2: Payment Verification
-            // We allow them to login even if Pending, so they see the "Locked" modal inside the dashboard.
-            // If you want to BLOCK login entirely for non-verified, uncomment the lines below:
-            /*
-            if (status !== "Verified") {
-               throw new Error("Account pending approval. Please wait for admin verification.");
-            }
-            */
-
-            // --- SUCCESS REDIRECT --- //
-            // LOG STUDENT SUCCESSFUL LOGIN
             await logAudit(email, "Student", "LOGIN", `Successful login to ${enrolledString} Dashboard`);
-            
             showToast("Access Granted", "Redirecting to your dashboard...", "success");
             
             setTimeout(() => {
-                if(userCourseCode === 'web') window.location.href = "dashboard.html"; // Web Dev Dashboard
-                else if(userCourseCode === 'ai') window.location.href = "AI.html";    // AI Dashboard
-                else if(userCourseCode === 'app') window.location.href = "APP.html";  // App Dashboard
-                else window.location.href = "dashboard.html"; // Fallback
+                if (userCourseCode === 'web') window.location.href = "dashboard.html";
+                else if (userCourseCode === 'ai') window.location.href = "AI.html";
+                else if (userCourseCode === 'app') window.location.href = "APP.html";
+                else window.location.href = "dashboard.html";
             }, 1500);
 
         } else {
@@ -141,27 +172,21 @@ loginForm.addEventListener('submit', async (e) => {
         }
 
     } catch (error) {
-        // Handle Errors
         let msg = "Invalid Email or Password.";
         
-        // Clean up Firebase error messages
         if (error.message.includes("Access Denied")) msg = error.message;
         else if (error.message.includes("Student record")) msg = error.message;
         else if (error.code === "auth/invalid-credential") msg = "Incorrect email or password.";
         else if (error.code === "auth/too-many-requests") msg = "Too many failed attempts. Try later.";
         else if (error.code === "auth/user-not-found") msg = "No account found with this email.";
         
-        // LOG FAILED ATTEMPT
-        await logAudit(email || "Unknown", "Student", "LOGIN_FAILED", msg);
-        
+        await logAudit(email || "Unknown", isAdminMode ? "Super Admin" : "Student", "LOGIN_FAILED", msg);
         showToast("Login Failed", msg, "error");
         
-        // Reset Button
-        btnText.innerText = "Access Dashboard";
+        btnText.innerText = resetLabel;
         loginBtn.style.opacity = "1";
         loginBtn.disabled = false;
         
-        // If it was a critical error, sign them out just in case
         signOut(auth);
     }
 });
@@ -195,11 +220,14 @@ function showToast(title, message, type) {
 }
 
 // Toggle Password
-if(togglePassword) {
+if (togglePassword) {
     togglePassword.addEventListener('click', function () {
         const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
         passwordInput.setAttribute('type', type);
-        this.classList.toggle('fa-eye');
-        this.classList.toggle('fa-eye-slash');
+        const iconTarget = this.tagName === 'I' ? this : this.querySelector('i');
+        if (iconTarget) {
+            iconTarget.classList.toggle('fa-eye');
+            iconTarget.classList.toggle('fa-eye-slash');
+        }
     });
 }

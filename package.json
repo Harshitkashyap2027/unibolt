@@ -4,6 +4,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "firebase-admin": "^14.7.0",
     "mongoose": "^9.0.2",
     "nodemailer": "^7.0.12",
     "qrcode.react": "^4.2.0"
@@ -13,7 +14,10 @@
   "description": "",
   "main": "auth-guard.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "node server.js",
+    "build": "node -c server.js && node -c lib/security.js",
+    "lint": "node -c server.js && node -c lib/security.js",
+    "test": "node --test tests/security.test.js tests/demo-sandbox.test.mjs",
     "start": "node server.js"
   },
   "keywords": [],

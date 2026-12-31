@@ -3,18 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UniBolt - Secure Student Portal</title>
+    <title>UniBolt - Student Portal Login</title>
+    <meta name="description" content="Sign in to your UniBolt internship dashboard, coding arena, and verified track progress.">
     <link rel="icon" type="image/png" href="UniBolt.png">
-    <link rel="stylesheet" href="style.css">
+    <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="home.css">
+    <link rel="stylesheet" href="css/auth-enroll.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body>
+<body class="ae-page">
 
-    <div class="circle circle-1"></div>
-    <div class="circle circle-2"></div>
-    <div class="circle circle-3"></div>
+    <nav class="navbar">
+        <div class="logo">UniBolt<span class="dot">.</span></div>
+        <ul class="nav-links">
+            <li><a href="how-it-works.html">How It Works</a></li>
+            <li><a href="why-unibolt.html">Why UniBolt</a></li>
+            <li><a href="about.html">About Us</a></li>
+            <li><a href="verify-certificate.html">Verify Certificate</a></li>
+            <li><a href="faq.html">FAQ</a></li>
+        </ul>
+        <div class="nav-buttons">
+            <a href="login.html" class="btn-glow">Student Login</a>
+            <a href="index.html#tracks" class="btn-glow">Register Now</a>
+        </div>
+        <div class="menu-btn"><i class="fa-solid fa-bars"></i></div>
+    </nav>
 
-    <div id="toast" class="toast hidden">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite">
         <div class="toast-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
         <div class="toast-content">
             <span id="toast-title">Access Denied</span>
@@ -22,58 +37,142 @@
         </div>
     </div>
 
-    <div class="container">
-        <div class="login-card" id="tiltCard">
-            
-            <div class="logo-area">
-                <div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>
-                <h1>UniBolt<span class="dot">.</span></h1>
-            </div>
-
-            <p class="subtitle">Secure Gateway for <b>Enrolled Students</b></p>
-
-            <form id="loginForm">
-                
-                <div class="input-group">
-                    <select id="courseSelect" required>
-                        <option value="" disabled selected>Select Your Course Domain</option>
-                        <option value="web">💻 Full Stack Web Development</option>
-                        <option value="ai">🤖 AI & Data Science</option>
-                        <option value="app">📱 App Development</option>
-                    </select>
-                    <i class="fa-solid fa-layer-group icon"></i>
-                    <div class="bar"></div>
+    <main class="ae-main">
+        <div class="auth-grid">
+            <section class="auth-intro" aria-label="Portal overview">
+                <div class="meta-line">
+                    <span>Student Portal</span>
+                    <span class="sep" aria-hidden="true">·</span>
+                    <span>Cohort 2026</span>
+                    <span class="sep" aria-hidden="true">·</span>
+                    <span>Verified Tracks</span>
                 </div>
 
-                <div class="input-group">
-                    <input type="email" id="email" required placeholder=" " autocomplete="off">
-                    <label>Student Email ID</label>
-                    <i class="fa-solid fa-user-graduate icon"></i>
-                    <div class="bar"></div>
+                <h1>Welcome back to your <span class="highlight">coding workspace.</span></h1>
+
+                <p class="auth-lead">
+                    Sign in to continue your daily internship simulations, submit code in the live arena, and track your national leaderboard standing.
+                </p>
+
+                <div class="auth-highlights">
+                    <div class="auth-highlight-row">
+                        <div class="auth-highlight-icon"><i class="fa-solid fa-laptop-code" aria-hidden="true"></i></div>
+                        <div>
+                            <h3>Daily Structured Tasks</h3>
+                            <p>Pick up directly where you left off across Web Development, AI &amp; Data Science, or App Development.</p>
+                        </div>
+                    </div>
+                    <div class="auth-highlight-row">
+                        <div class="auth-highlight-icon"><i class="fa-solid fa-trophy" aria-hidden="true"></i></div>
+                        <div>
+                            <h3>Real-Time Leaderboard &amp; XP</h3>
+                            <p>Every verified submission updates your streak and unlocks Top-10 capstone project rewards.</p>
+                        </div>
+                    </div>
+                    <div class="auth-highlight-row">
+                        <div class="auth-highlight-icon"><i class="fa-solid fa-qrcode" aria-hidden="true"></i></div>
+                        <div>
+                            <h3>QR-Verified Credentials</h3>
+                            <p>Download your official internship certificate backed by instant recruiter verification.</p>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="input-group">
-                    <input type="password" id="password" required placeholder=" " autocomplete="off">
-                    <label>Password</label>
-                    <i class="fa-solid fa-eye-slash icon toggle-password" id="togglePassword"></i>
-                    <div class="bar"></div>
+                <div class="auth-demo-bar">
+                    <a href="dashboard.html?demo=1" class="btn-outline-subtle">
+                        <i class="fa-solid fa-play" aria-hidden="true"></i>
+                        Explore Interactive Demo
+                    </a>
+                    <a href="verify-certificate.html" class="btn-outline-subtle">
+                        <i class="fa-solid fa-certificate" aria-hidden="true"></i>
+                        Verify a Certificate
+                    </a>
+                </div>
+            </section>
+
+            <section class="auth-card" id="authCard" aria-labelledby="login-heading">
+                <div class="role-switcher" role="tablist" aria-label="Select login portal">
+                    <button type="button" class="role-tab active" role="tab" aria-selected="true" data-role="student" id="tabStudent">
+                        <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
+                        Student
+                    </button>
+                    <button type="button" class="role-tab" role="tab" aria-selected="false" data-role="admin" id="tabAdmin">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                        Super Admin
+                    </button>
                 </div>
 
-                <button type="submit" class="btn-login" id="loginBtn">
-                    <span id="btnText">Access Dashboard</span>
-                    <div class="liquid"></div>
-                </button>
-            </form>
+                <div class="auth-card-header">
+                    <h2 id="login-heading">Student Sign In</h2>
+                    <p id="login-subtitle">Choose your enrolled program track and enter your account credentials.</p>
+                </div>
 
-            <div class="restricted-box">
-                <i class="fa-solid fa-shield-halved"></i>
-                <p>Not enrolled? <a href="index.html">Purchase a Course</a></p>
-                <small>System monitors all login attempts.</small>
-            </div>
+                <div class="admin-portal-note" id="adminPortalNote">
+                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                    <span>Restricted administrator access. Credentials are verified via Firebase Auth and logged to audit logs.</span>
+                </div>
 
+                <form id="loginForm">
+                    <input type="hidden" id="loginMode" value="student">
+
+                    <div class="field-group" id="courseFieldGroup">
+                        <label class="field-label" for="courseSelect">Program Track</label>
+                        <div class="input-wrap">
+                            <i class="fa-solid fa-layer-group input-leading-icon" aria-hidden="true"></i>
+                            <select id="courseSelect" class="ae-select" required>
+                                <option value="" disabled selected>Select your course domain</option>
+                                <option value="web">Full Stack Web Development</option>
+                                <option value="ai">AI &amp; Data Science</option>
+                                <option value="app">App Development</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="email" id="emailLabel">Student Email</label>
+                        <div class="input-wrap">
+                            <i class="fa-solid fa-envelope input-leading-icon" aria-hidden="true"></i>
+                            <input type="email" id="email" class="ae-input" required placeholder="student@college.edu" autocomplete="email">
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="password">Password</label>
+                        <div class="input-wrap has-trailing">
+                            <i class="fa-solid fa-lock input-leading-icon" aria-hidden="true"></i>
+                            <input type="password" id="password" class="ae-input" required placeholder="Enter your password" autocomplete="current-password">
+                            <button type="button" class="toggle-password" id="togglePassword" aria-label="Show or hide password" style="background: transparent; border: none;">
+                                <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary-solid" id="loginBtn">
+                        <span id="btnText">Access Dashboard</span>
+                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                    </button>
+                </form>
+
+                <div class="auth-card-footer">
+                    <span>Not enrolled yet? Choose a track to register:</span>
+                    <div class="auth-track-links">
+                        <a href="signup.html">Web Development</a>
+                        <a href="signup-ai.html">AI &amp; Data Science</a>
+                        <a href="signup-app.html">App Development</a>
+                    </div>
+                    <div class="auth-admin-row">
+                        <span>Administrator?</span>
+                        <a href="admin-login.html" class="admin-access-link">
+                            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                            Open Security Admin Portal
+                        </a>
+                    </div>
+                </div>
+            </section>
         </div>
-    </div>
+    </main>
 
+    <script type="module" src="home.js"></script>
     <script type="module" src="script.js"></script>
 </body>
 </html>

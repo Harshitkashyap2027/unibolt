@@ -1,20 +1,19 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { auth, db } from "./firebase-config.js";
+import { createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
-// --- CONFIG ---
-const firebaseConfig = {
-    apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-    authDomain: "unibolt-f7005.firebaseapp.com",
-    projectId: "unibolt-f7005",
-    storageBucket: "unibolt-f7005.appspot.com",
-    messagingSenderId: "121987854250",
-    appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-};
-
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+// --- REGISTRATION GATEKEEPER ---
+async function checkRegistrationGatekeeper() {
+    try {
+        const docSnap = await getDoc(doc(db, "platform_settings", "config"));
+        if (docSnap.exists() && docSnap.data().allowRegistrations === false) {
+            window.location.href = "registration-closed.html";
+        }
+    } catch {
+        // Keep form accessible if settings lookup fails
+    }
+}
+checkRegistrationGatekeeper();
 
 // --- GLOBAL HELPERS ---
 window.checkEmpty = function(ids) {
@@ -36,11 +35,37 @@ window.showWarning = function(msg) {
     if (errEl) errEl.innerText = msg;
     const modal = document.getElementById('error-modal');
     if (modal) modal.classList.remove('hidden');
-    else alert(msg);
 };
 
 window.closeModal = function(id) {
-    document.getElementById(id).classList.add('hidden');
+    const modal = document.getElementById(id);
+    if (modal) modal.classList.add('hidden');
+};
+
+window.copyMerchantUpi = async function(btn) {
+    const upi = "6397774991-2.wallet@phonepe";
+    try {
+        await navigator.clipboard.writeText(upi);
+        if (btn) {
+            const orig = btn.innerText;
+            btn.innerText = "Copied";
+            setTimeout(() => { btn.innerText = orig; }, 1600);
+        }
+    } catch {
+        window.showWarning("UPI ID: " + upi);
+    }
+};
+
+window.toggleEnrollPassword = function(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const isPassword = input.getAttribute('type') === 'password';
+    input.setAttribute('type', isPassword ? 'text' : 'password');
+    const icon = btn ? btn.querySelector('i') : null;
+    if (icon) {
+        icon.classList.toggle('fa-eye', isPassword);
+        icon.classList.toggle('fa-eye-slash', !isPassword);
+    }
 };
 
 // --- NAVIGATION ---
@@ -48,37 +73,41 @@ window.changeStep = function(stepNum) {
     document.querySelectorAll('.form-step').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.step-item').forEach(el => el.classList.remove('active', 'done'));
 
-    document.getElementById(`step-${stepNum}`).classList.add('active');
+    const targetStep = document.getElementById(`step-${stepNum}`);
+    if (targetStep) targetStep.classList.add('active');
 
     for (let i = 1; i <= 3; i++) {
         const ind = document.getElementById(`step-${i}-ind`);
-        if (i < stepNum) {
-            ind.classList.add('done');
-            ind.querySelector('.step-num').style.background = '#10b981';
-        } else if (i === stepNum) {
-            ind.classList.add('active');
-        }
+        if (!ind) continue;
+        const num = ind.querySelector('.step-num');
+        if (num) num.style.background = '';
+        if (i < stepNum) ind.classList.add('done');
+        else if (i === stepNum) ind.classList.add('active');
     }
 };
 
 // --- STEP 1 VALIDATION ---
 window.validateStep1 = function() {
-    if (window.checkEmpty(['inp-name', 'inp-phone', 'inp-city', 'inp-state', 'inp-college', 'inp-course'])) {
+    if (window.checkEmpty(['inp-name', 'inp-phone', 'inp-city', 'inp-state', 'inp-college', 'inp-year', 'inp-course'])) {
         window.changeStep(2);
     } else {
-        window.showWarning("Please fill in all required details to proceed.");
+        window.showWarning("Please fill in all required personal and academic details to proceed.");
     }
 };
 
 // --- STEP 2 VALIDATION ---
 window.validateStep2 = function() {
     const utr = document.getElementById('inp-txn');
-    if (!utr.value.trim() || utr.value.length < 12) {
-        utr.classList.add('error');
+    const errInline = document.getElementById('txn-error');
+    const val = (utr ? utr.value : '').trim();
+    if (!val || val.length < 12) {
+        if (utr) utr.classList.add('error');
+        if (errInline) errInline.style.display = 'block';
         window.showWarning("Please enter a valid 12-digit UTR / Transaction ID.");
         return;
     }
-    utr.classList.remove('error');
+    if (utr) utr.classList.remove('error');
+    if (errInline) errInline.style.display = 'none';
     window.changeStep(3);
 };
 
@@ -87,8 +116,11 @@ window.verifyPayment = function() { window.validateStep2(); };
 // --- PAYMENT LOGIC ---
 let pendingUpiLink = "";
 window.handleAppPayment = function() {
-    const upi = document.getElementById('inp-payer-upi').value;
-    if (!upi) { window.showWarning("Enter your UPI ID first."); return; }
+    const upi = document.getElementById('inp-payer-upi').value.trim();
+    if (!upi) {
+        window.showWarning("Enter your UPI ID first.");
+        return;
+    }
 
     const merchantVPA = "6397774991-2.wallet@phonepe";
     const merchantName = "UniBolt";
@@ -99,66 +131,57 @@ window.handleAppPayment = function() {
     document.getElementById('payment-modal').classList.remove('hidden');
 };
 
+window.validateStep3 = function() { return window.registerUser(); };
+
 // --- FIREBASE REGISTRATION (APP DEVELOPMENT SPECIFIC) ---
 window.registerUser = async function() {
     if (!window.checkEmpty(['inp-email', 'inp-pass', 'inp-confirm-pass'])) {
-        window.showWarning("All fields are required.");
+        window.showWarning("All account fields are required.");
         return;
     }
 
     const p1 = document.getElementById('inp-pass').value;
     const p2 = document.getElementById('inp-confirm-pass').value;
 
-    if (p1 !== p2) {
-        document.getElementById('inp-confirm-pass').classList.add('error');
-        window.showWarning("Passwords do not match!");
-        return;
-    }
-
     if (p1.length < 8) {
         document.getElementById('inp-pass').classList.add('error');
-        window.showWarning("Password must be at least 8 characters.");
+        window.showWarning("Password must be at least 8 characters long.");
+        return;
+    }
+    if (p1 !== p2) {
+        document.getElementById('inp-confirm-pass').classList.add('error');
+        window.showWarning("Passwords do not match.");
         return;
     }
 
     const btn = document.getElementById("btn-submit");
-    btn.innerText = "Creating Account...";
-    btn.disabled = true;
+    if (btn) {
+        btn.innerText = "Creating Account...";
+        btn.disabled = true;
+    }
 
     try {
-        const email = document.getElementById('inp-email').value;
+        const email = document.getElementById('inp-email').value.trim();
         const pass = document.getElementById('inp-pass').value;
+        const name = document.getElementById("inp-name").value.trim();
 
-        // 1. Create Firebase Auth user
         const userCred = await createUserWithEmailAndPassword(auth, email, pass);
         const user = userCred.user;
 
-        // 2. Save student data to Firestore
         await setDoc(doc(db, "users", user.uid), {
-            // Personal
-            name: document.getElementById("inp-name").value,
-            phone: document.getElementById("inp-phone").value,
-            email: email,
-
-            // Location
-            city: document.getElementById("inp-city").value,
-            state: document.getElementById("inp-state").value,
-
-            // Academic
-            college: document.getElementById("inp-college").value,
+            name,
+            phone: document.getElementById("inp-phone").value.trim(),
+            email,
+            city: document.getElementById("inp-city").value.trim(),
+            state: document.getElementById("inp-state").value.trim(),
+            college: document.getElementById("inp-college").value.trim(),
             year: document.getElementById("inp-year").value,
             degree: document.getElementById("inp-course").value,
-
-            // *** APP DEVELOPMENT SPECIFIC ***
             enrolledProgram: "App Development",
             course: "App Development",
-
-            // Payment
             paymentStatus: "Pending",
-            transactionId: document.getElementById("inp-txn").value,
+            transactionId: document.getElementById("inp-txn").value.trim(),
             paymentDate: new Date().toISOString(),
-
-            // Gamification
             xp: 0,
             streak: 0,
             role: "student",
@@ -168,17 +191,41 @@ window.registerUser = async function() {
             completedTasks: []
         });
 
-        // 3. Show success
-        document.getElementById('success-modal').classList.remove('hidden');
+        try {
+            let ip = "Unknown";
+            let location = "Unknown";
+            try {
+                const geoData = await fetch('https://ipapi.co/json/').then(r => r.json());
+                ip = geoData.ip || "Unknown";
+                location = `${geoData.city || 'Unknown'}, ${geoData.region || 'Unknown'}`;
+            } catch {
+                // Ignore geolocation failure
+            }
+            await addDoc(collection(db, "audit_logs"), {
+                userName: email,
+                role: "Student",
+                type: "CREATE",
+                message: `New Registration: ${name} enrolled in App Development`,
+                ip,
+                location,
+                userAgent: navigator.userAgent,
+                timestamp: serverTimestamp()
+            });
+        } catch {
+            // Audit failure should never block completed registration
+        }
 
+        document.getElementById('success-modal').classList.remove('hidden');
     } catch (error) {
         console.error(error);
         let msg = error.message;
         if (error.code === 'auth/email-already-in-use') {
-            msg = "This email is already registered. Please login instead.";
+            msg = "This email is already registered. Please sign in instead.";
         }
         window.showWarning("Registration failed: " + msg);
-        btn.innerText = "Complete Registration";
-        btn.disabled = false;
+        if (btn) {
+            btn.innerHTML = 'Complete Registration <i class="fa-solid fa-check"></i>';
+            btn.disabled = false;
+        }
     }
 };

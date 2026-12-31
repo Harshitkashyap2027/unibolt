@@ -247,9 +247,21 @@
         const auth = getAuth(app);
 
         // --- GLOBAL UTILS ---
-        window.logout = function() {
-            if(confirm("Log out?")) signOut(auth).then(() => window.location.href = "index.html");
-        }
+        const performAdminSignOut = async () => {
+            window.__uniboltSigningOut = true;
+            try {
+                localStorage.removeItem("user_role");
+                localStorage.removeItem("admin_session");
+                sessionStorage.clear();
+                await signOut(auth);
+            } catch (err) {
+                console.error("Sign out error:", err);
+            } finally {
+                window.location.replace("admin-login.html");
+            }
+        };
+        window.logout = performAdminSignOut;
+        window.signOut = performAdminSignOut;
 
         window.toggleSidebar = function() {
             document.getElementById('sidebar').classList.toggle('active');

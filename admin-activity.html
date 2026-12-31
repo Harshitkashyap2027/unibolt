@@ -169,6 +169,7 @@
 
         // --- 🔒 LAYER 1: ADVANCED SECURITY GUARD ---
         onAuthStateChanged(auth, async (user) => {
+            if (window.__uniboltSigningOut) return;
             if (user && user.email === "admin@unibolt.in") {
                 // ✅ AUTH VERIFIED: 
                 // Now allow them to see the Secondary Lock Screen (#auth-lock)
@@ -308,10 +309,28 @@
         }
 
         // 5. TERMINATE SESSION
-        window.terminateSession = async function() {
-            await logSecurityEvent("LOGOUT", "Admin", "MasterAdmin", "Vault session closed manually");
-            location.reload();
+        const performAdminSignOut = async () => {
+            window.__uniboltSigningOut = true;
+            try {
+                await Promise.race([
+                    logSecurityEvent("LOGOUT", "Admin", "MasterAdmin", "Vault session closed manually"),
+                    new Promise((r) => setTimeout(r, 1200))
+                ]);
+            } catch (e) {}
+            try {
+                localStorage.removeItem("user_role");
+                localStorage.removeItem("admin_session");
+                sessionStorage.clear();
+                await signOut(auth);
+            } catch (err) {
+                console.error("Sign out error:", err);
+            } finally {
+                window.location.replace("admin-login.html");
+            }
         };
+        window.terminateSession = performAdminSignOut;
+        window.logout = performAdminSignOut;
+        window.signOut = performAdminSignOut;
 
         // 6. FILTER LOGIC
         window.filterVault = function() {

@@ -1,40 +1,34 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-// --- CONFIGURATION ---
-const firebaseConfig = {
-    apiKey: "AIzaSyCLaf8yGis2vT0DA4HlGlXXBKgFoCNGfDY",
-    authDomain: "unibolt-f7005.firebaseapp.com",
-    projectId: "unibolt-f7005",
-    storageBucket: "unibolt-f7005.appspot.com",
-    messagingSenderId: "121987854250",
-    appId: "1:121987854250:web:21a9f50aad54b2143a85d3"
-};
-
-// Initialize App
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+import { app, auth, db, firebaseConfig, isAdminUser } from "./firebase-config.js";
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // --- EXPORT FOR PAGES ---
 export { app, auth, db, firebaseConfig };
 
 // --- 1. AUTH PROTECTION ---
-// Kicks user out if not logged in
+// Kicks user out if not logged in as an admin
 onAuthStateChanged(auth, (user) => {
-    if (!user && !window.location.href.includes("index.html")) {
-        window.location.href = "index.html"; // Redirect to login
+    if (window.__uniboltSigningOut) return;
+    if ((!user || !isAdminUser(user)) && !window.location.href.includes("index.html")) {
+        window.location.href = "admin-login.html"; // Redirect to admin login
     }
 });
 
 // --- 2. LOGOUT FUNCTION ---
-window.logout = async () => {
-    if(confirm("Securely Logout?")) {
+const performAdminSignOut = async () => {
+    window.__uniboltSigningOut = true;
+    try {
+        localStorage.removeItem("user_role");
+        localStorage.removeItem("admin_session");
+        sessionStorage.clear();
         await signOut(auth);
-        window.location.href = "index.html";
+    } catch (err) {
+        console.error("Sign out error:", err);
+    } finally {
+        window.location.replace("admin-login.html");
     }
 };
+window.logout = performAdminSignOut;
+window.signOut = performAdminSignOut;
 
 // --- 3. SIDEBAR HIGHLIGHT ---
 // Automatically highlights the active link
